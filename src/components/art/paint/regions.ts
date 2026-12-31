@@ -132,28 +132,64 @@ function bush(ctx: Ctx, rng: Rng, x: number, y: number, r: number, dark: boolean
 }
 
 function bentPine(ctx: Ctx, rng: Rng, x: number, y: number, s: number) {
-  curve(ctx, [[x, y], [x + 4 * s, y - 18 * s], [x + 15 * s, y - 34 * s]], "#5b4030", 3.2 * s, 0.95);
-  curve(ctx, [[x + 6 * s, y - 22 * s], [x + 20 * s, y - 24 * s]], "#5b4030", 2 * s, 0.85);
+  // wind-bent trunk with lit flank and reaching branches
+  curve(ctx, [[x, y + 1 * s], [x + 3 * s, y - 12 * s], [x + 9 * s, y - 24 * s], [x + 19 * s, y - 34 * s]], "#5b4030", 3.6 * s, 0.96);
+  curve(ctx, [[x + 1 * s, y - 8 * s], [x + 7 * s, y - 19 * s]], "rgba(150,110,78,0.62)", 1.2 * s, 0.7);
+  curve(ctx, [[x + 7 * s, y - 21 * s], [x + 22 * s, y - 23 * s], [x + 28 * s, y - 28 * s]], "#5b4030", 2.1 * s, 0.9);
+  curve(ctx, [[x + 4 * s, y - 15 * s], [x - 5 * s, y - 24 * s], [x - 9 * s, y - 30 * s]], "#654838", 1.7 * s, 0.85);
+  // layered wind-sculpted canopy pads leaning right
   const pads: [number, number, number, number][] = [
-    [14, -38, 30, 10],
-    [26, -31, 24, 8],
-    [-2, -33, 22, 8],
-    [18, -45, 20, 7],
+    [20, -39, 32, 11],
+    [33, -31, 24, 8.5],
+    [6, -33, 23, 8],
+    [22, -48, 21, 7.5],
   ];
   for (const [dx, dy, rx, ry] of pads) {
-    for (let i = 0; i < 3; i++) {
+    const px = x + dx * s;
+    const py = y + dy * s;
+    const lean = range(rng, -0.14, 0.14);
+    // cool underside mass
+    dab(ctx, px + 2 * s, py + ry * s * 0.34, ry * s * 1.25, pick(rng, ["#2c5f4b", "#265644", "#336a52"]), 0.9, 1, lean, (rx / ry) * 1.05);
+    // overlapping mid-green clusters
+    for (let i = 0; i < 2; i++) {
       dab(
         ctx,
-        x + dx * s + range(rng, -6, 6) * s,
-        y + dy * s + range(rng, -3, 3) * s,
-        ry * s * range(rng, 1.0, 1.45),
-        pick(rng, ["#2f6a52", "#3d7a5a", "#4b8a63", "#5d9b6f"]),
-        0.9,
+        px + range(rng, -rx * 0.34, rx * 0.34) * s,
+        py + range(rng, -ry * 0.22, ry * 0.16) * s,
+        ry * s * range(rng, 1.1, 1.45),
+        pick(rng, ["#3d7a5a", "#4b8a63", "#57976b", "#367056"]),
+        0.92,
         1,
-        range(rng, -0.2, 0.2),
+        lean + range(rng, -0.2, 0.2),
         rx / ry,
       );
     }
+    // sunlit clumps on the windward upper-left shoulder
+    for (let i = 0; i < 2; i++) {
+      dab(
+        ctx,
+        px - rx * s * range(rng, 0.2, 0.5),
+        py - ry * s * range(rng, 0.24, 0.52),
+        ry * s * range(rng, 0.58, 0.86),
+        pick(rng, ["#7fb474", "#8fc17c", "#9dcc84", "#6fa56c"]),
+        range(rng, 0.68, 0.88),
+        1,
+        lean - 0.2,
+        (rx / ry) * 0.72,
+      );
+    }
+    // crisp warm rim touch
+    dab(
+      ctx,
+      px - rx * s * 0.48,
+      py - ry * s * 0.52,
+      ry * s * 0.34,
+      pick(rng, ["#b5d896", "#c4e09d"]),
+      0.76,
+      2,
+      lean - 0.2,
+      1.25,
+    );
   }
 }
 
@@ -1983,8 +2019,87 @@ function paintFieldNear(ctx: Ctx) {
 /*  Sea region painter                                                 */
 /* ------------------------------------------------------------------ */
 
+/** Tiny distant sailboat with twin sails, pennant and water reflection. */
+function tinySailboat(ctx: Ctx, bx: number, by: number, s: number, sail = "#fbf8ee", hull = "#6d6a62") {
+  ctx.fillStyle = hull;
+  ctx.beginPath();
+  ctx.moveTo(bx - 10 * s, by);
+  ctx.lineTo(bx + 10 * s, by);
+  ctx.lineTo(bx + 7 * s, by + 3.4 * s);
+  ctx.lineTo(bx - 7 * s, by + 3.4 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "rgba(226,236,232,0.45)";
+  ctx.fillRect(bx - 8 * s, by + 5 * s, 16 * s, 1.2 * s);
+  curve(ctx, [[bx, by], [bx, by - 23 * s]], "#6d5a45", Math.max(1, 1.2 * s), 0.95);
+  // wind-filled main sail with shaded leech and seam
+  ctx.fillStyle = sail;
+  ctx.beginPath();
+  ctx.moveTo(bx + 1 * s, by - 3 * s);
+  ctx.quadraticCurveTo(bx + 9 * s, by - 10 * s, bx + 11 * s, by - 21 * s);
+  ctx.quadraticCurveTo(bx + 7 * s, by - 12 * s, bx + 1 * s, by - 3 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(bx - 0.8 * s, by - 3 * s);
+  ctx.lineTo(bx - 0.8 * s, by - 22 * s);
+  ctx.quadraticCurveTo(bx - 6 * s, by - 14 * s, bx - 8.5 * s, by - 4 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "rgba(196,186,166,0.55)";
+  ctx.beginPath();
+  ctx.moveTo(bx - 0.8 * s, by - 4 * s);
+  ctx.lineTo(bx - 0.8 * s, by - 16 * s);
+  ctx.quadraticCurveTo(bx - 4 * s, by - 11 * s, bx - 6 * s, by - 4 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(160,146,122,0.6)";
+  ctx.lineWidth = Math.max(0.6, 0.7 * s);
+  ctx.beginPath();
+  ctx.moveTo(bx + 1 * s, by - 8 * s);
+  ctx.lineTo(bx + 8 * s, by - 15 * s);
+  ctx.stroke();
+  ctx.fillStyle = "#c55a48";
+  ctx.beginPath();
+  ctx.moveTo(bx, by - 23 * s);
+  ctx.lineTo(bx + 5 * s, by - 21.4 * s);
+  ctx.lineTo(bx, by - 19.6 * s);
+  ctx.closePath();
+  ctx.fill();
+}
+
 function paintSeaIslands(ctx: Ctx) {
+  const w = stripW("sea", 0.14);
   const baseY = 164;
+  // farthest hazy headlands behind the main islands
+  const farBands: [number, number, number, number][] = [
+    [-30, 430, 16, 391],
+    [560, 520, 12, 392],
+    [1120, 380, 15, 393],
+    [1560, 430, 12, 394],
+    [2020, 360, 14, 395],
+  ];
+  for (const [x0, span, fh, seed] of farBands) {
+    const r = mulberry(seed);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x0, baseY + 3);
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      const env = Math.pow(Math.sin(Math.PI * t), 0.6);
+      ctx.lineTo(x0 + span * t + range(r, -5, 5), baseY - fh * env * (0.8 + 0.2 * Math.sin(t * 9 + seed)));
+    }
+    ctx.lineTo(x0 + span, baseY + 3);
+    ctx.closePath();
+    const fg = ctx.createLinearGradient(0, baseY - fh, 0, baseY + 3);
+    fg.addColorStop(0, "rgba(176,203,205,0.62)");
+    fg.addColorStop(0.7, "rgba(166,194,198,0.5)");
+    fg.addColorStop(1, "rgba(174,199,200,0.26)");
+    ctx.fillStyle = fg;
+    ctx.fill();
+    ctx.restore();
+  }
+
   const islands: [number, number, number, number][] = [
     // cx, halfW, height, seed
     [250, 215, 42, 401],
@@ -1996,139 +2111,575 @@ function paintSeaIslands(ctx: Ctx) {
   ];
   for (const [cx, hw, ih, seed] of islands) {
     const r = mulberry(seed);
+    // terraced headland profile: steep cliff shoulders, stepped plateau
+    const profile = (t: number) => {
+      const tc = Math.min(1, Math.max(0, t));
+      const env = Math.pow(Math.sin(Math.PI * tc), 0.52);
+      const step = 0.74 + 0.26 * Math.pow(Math.sin(Math.PI * tc * 3), 2);
+      return ih * env * (0.88 + 0.12 * step) * (0.92 + 0.08 * Math.sin(tc * 11 + seed));
+    };
+    const topAt = (x: number) => baseY - profile((x - (cx - hw)) / (2 * hw));
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(cx - hw, baseY + 6);
-    const steps = 12;
+    ctx.moveTo(cx - hw, baseY + 5);
+    const steps = 18;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const x = cx - hw + 2 * hw * t;
-      const envelope = Math.pow(Math.sin(Math.PI * t), 0.72);
-      const top = baseY - ih * envelope * (0.82 + 0.18 * Math.sin(t * 13 + seed));
-      ctx.lineTo(x + range(r, -6, 6), top + range(r, -3, 3));
+      const top = baseY - profile(t);
+      ctx.lineTo(x + range(r, -3, 3), Math.max(top, baseY - ih - 4) + range(r, -1.5, 1.5));
     }
-    ctx.lineTo(cx + hw, baseY + 6);
+    ctx.lineTo(cx + hw, baseY + 5);
     ctx.closePath();
-    const g = ctx.createLinearGradient(0, baseY - ih, 0, baseY);
-    g.addColorStop(0, "rgba(150,188,186,0.92)");
-    g.addColorStop(0.6, "rgba(139,177,178,0.9)");
-    g.addColorStop(1, "rgba(160,194,190,0.86)");
+    const g = ctx.createLinearGradient(cx - hw, baseY - ih, cx + hw, baseY);
+    g.addColorStop(0, "rgba(198,211,190,0.94)");
+    g.addColorStop(0.32, "rgba(160,190,176,0.93)");
+    g.addColorStop(0.62, "rgba(132,166,166,0.92)");
+    g.addColorStop(0.85, "rgba(120,150,160,0.9)");
+    g.addColorStop(1, "rgba(134,162,168,0.86)");
     ctx.fillStyle = g;
     ctx.fill();
     ctx.clip();
-    // hazy tree texture on top
-    for (let i = 0; i < 30; i++) {
-      const x = cx + range(r, -hw * 0.8, hw * 0.8);
-      const y = baseY - ih * range(r, 0.15, 0.85);
-      dab(ctx, x, y, range(r, 5, 13), pick(r, ["#6f9c94", "#7faa9d", "#5f8f8a", "#94b9a8"]), range(r, 0.35, 0.6), 1, r() * 6, 1.3);
-    }
-    // sunlit crest
-    for (let i = 0; i < 10; i++) {
-      const x = cx + range(r, -hw * 0.5, 0.15 * hw);
-      const y = baseY - ih * range(r, 0.55, 0.9);
-      dab(ctx, x, y, range(r, 5, 11), "rgba(214,228,205,0.55)", range(r, 0.4, 0.7), 1, 0, 1.8);
-    }
-    ctx.restore();
-    // tiny lighthouse on the largest island
-    if (seed === 403) {
-      const lx = cx - 38;
-      const ly = baseY - ih * 0.88;
-      ctx.fillStyle = "#f4efe2";
+    // cliff facets: lit left-facing planes, cool right-facing shadow planes
+    const facets = Math.max(5, Math.round(hw / 34));
+    for (let k = 0; k < facets; k++) {
+      const fx = cx + range(r, -hw * 0.82, hw * 0.82);
+      const top = topAt(fx) + range(r, 8, 22);
+      const fw = range(r, 12, 28);
+      const lean = (fx - cx) / hw;
+      const lit = fx < cx + hw * 0.15;
       ctx.beginPath();
-      ctx.moveTo(lx - 3, ly);
-      ctx.lineTo(lx - 2, ly - 19);
-      ctx.lineTo(lx + 2, ly - 19);
-      ctx.lineTo(lx + 3, ly);
+      ctx.moveTo(fx, top);
+      ctx.lineTo(fx + fw, top + range(r, 5, 14));
+      ctx.lineTo(fx + fw + lean * 8 + range(r, -4, 4), baseY + 4);
+      ctx.lineTo(fx + lean * 6 + range(r, -5, 5), baseY + 4);
+      ctx.closePath();
+      ctx.fillStyle = lit ? "rgba(236,232,208,0.28)" : "rgba(58,88,112,0.3)";
+      ctx.fill();
+    }
+    // horizontal strata lines across the cliff band
+    for (let k = 1; k <= 3; k++) {
+      const depth = (ih * k) / 4;
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8;
+        const x = cx - hw * 0.8 + hw * 1.6 * t;
+        pts.push([x, baseY - profile(t * 0.8 + 0.1) + depth * 0.55 + Math.sin(t * 9 + k) * 2.4]);
+      }
+      curve(ctx, pts, k % 2 === 0 ? "rgba(244,238,216,0.28)" : "rgba(56,84,106,0.28)", 1.4, 0.72);
+    }
+    // hazy tree texture and grass cap
+    for (let i = 0; i < Math.round(hw / 6); i++) {
+      const t = r();
+      const x = cx - hw * 0.86 + hw * 1.72 * t;
+      const top = baseY - profile(t) + range(r, 3, 16);
+      const col = pick(r, ["#6f9c94", "#7faa9d", "#5f8f8a", "#8fb4a4", "#7ba398", "#97bba6"]);
+      dab(ctx, x, top, range(r, 5, 11), col, range(r, 0.4, 0.66), 1, range(r, -0.3, 0.3), 1.35);
+    }
+    for (let i = 0; i < Math.round(hw / 16); i++) {
+      const t = range(r, 0.06, 0.55);
+      const x = cx - hw + 2 * hw * t;
+      const top = baseY - profile(t);
+      dab(ctx, x, top + range(r, 2, 6), range(r, 5, 11), pick(r, ["#d2e2c4", "#c3d7bd", "#e0ead0"]), range(r, 0.36, 0.62), 0, range(r, -0.1, 0.1), 2.1);
+    }
+    // cool shading along the base of the cliff
+    const baseShade = ctx.createLinearGradient(0, baseY - ih * 0.5, 0, baseY + 4);
+    baseShade.addColorStop(0, "rgba(56,84,108,0)");
+    baseShade.addColorStop(1, "rgba(56,84,108,0.3)");
+    ctx.fillStyle = baseShade;
+    ctx.fillRect(cx - hw, baseY - ih * 0.5, hw * 2, ih * 0.5 + 4);
+    ctx.restore();
+
+    // waterline foam and shore shadow
+    for (let i = 0; i < Math.round(hw / 14); i++) {
+      const x = cx + range(r, -hw * 0.86, hw * 0.86);
+      dab(ctx, x, baseY + range(r, 2.5, 6.5), range(r, 5, 12), pick(r, ["#f4faf6", "#e6f3ef", "#ffffff"]), range(r, 0.42, 0.72), 0, 0, 2.2);
+    }
+
+    // chart tiny trees along the island crest
+    const treeAt = (tx: number, th: number, dark = false) => {
+      const ty = topAt(tx) + 3;
+      curve(ctx, [[tx, ty], [tx + th * 0.03, ty - th * 0.5]], "#4f5347", Math.max(1.2, th * 0.08), 0.85);
+      for (let k = 0; k < 3; k++) {
+        const t = k / 2;
+        dab(
+          ctx,
+          tx + range(r, -th * 0.1, th * 0.1),
+          ty - th * (0.42 + t * 0.34),
+          th * (0.28 - t * 0.08),
+          dark ? pick(r, ["#3f6f66", "#4c7e70", "#35625c"]) : pick(r, ["#5c8c80", "#6d9a89", "#4f8076"]),
+          0.86,
+          1,
+          range(r, -0.2, 0.2),
+          1.35,
+        );
+      }
+      dab(ctx, tx - th * 0.08, ty - th * 0.86, th * 0.16, "#b7cfb2", 0.6, 1, 0, 1.2);
+    };
+    const houseAt = (hx: number, hw2: number, roofCol: string) => {
+      const hy = topAt(hx) + 4;
+      ctx.fillStyle = "rgba(70,86,82,0.34)";
+      ctx.fillRect(hx - hw2 / 2 + 1, hy - hw2 * 0.5 + 1.4, hw2, hw2 * 0.5);
+      ctx.fillStyle = "#f3eee0";
+      ctx.fillRect(hx - hw2 / 2, hy - hw2 * 0.52, hw2, hw2 * 0.52);
+      ctx.fillStyle = "rgba(84,96,100,0.26)";
+      ctx.fillRect(hx + hw2 * 0.08, hy - hw2 * 0.52, hw2 * 0.42, hw2 * 0.52);
+      ctx.fillStyle = roofCol;
+      ctx.beginPath();
+      ctx.moveTo(hx - hw2 * 0.62, hy - hw2 * 0.52);
+      ctx.lineTo(hx - hw2 * 0.18, hy - hw2 * 0.86);
+      ctx.lineTo(hx + hw2 * 0.18, hy - hw2 * 0.86);
+      ctx.lineTo(hx + hw2 * 0.62, hy - hw2 * 0.52);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(64,56,46,0.78)";
+      ctx.fillRect(hx - hw2 * 0.2, hy - hw2 * 0.38, Math.max(0.9, hw2 * 0.16), Math.max(1, hw2 * 0.22));
+      ctx.fillStyle = "#b9a894";
+      ctx.fillRect(hx + hw2 * 0.2, hy - hw2 * 0.86, Math.max(1, hw2 * 0.12), hw2 * 0.24);
+    };
+
+    if (seed === 403) {
+      // lighthouse on the big island's left rise
+      const lx = cx - 38;
+      const ly = topAt(lx) + 3;
+      // rocks at the point
+      for (let k = 0; k < 7; k++) {
+        const rx = lx + range(r, -22, 22);
+        dab(ctx, rx, ly + range(r, 0, 4), range(r, 4, 8), pick(r, ["#cfc7b2", "#b3ad9c", "#9a9a94", "#e0d9c4"]), 0.9, 1, range(r, -0.3, 0.3), 1.2);
+        dab(ctx, rx + 1.6, ly + 2.6, range(r, 3, 5), "rgba(70,88,104,0.5)", 0.5, 1, 0, 1.15);
+      }
+      // warm light halo
+      const halo = ctx.createRadialGradient(lx, ly - 23, 1, lx, ly - 23, 22);
+      halo.addColorStop(0, "rgba(255,238,176,0.5)");
+      halo.addColorStop(1, "rgba(255,238,176,0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(lx - 24, ly - 47, 48, 48);
+      // tapered tower with shaded flank and red band
+      ctx.fillStyle = "#f5f0e2";
+      ctx.beginPath();
+      ctx.moveTo(lx - 4.4, ly);
+      ctx.lineTo(lx - 2.8, ly - 24);
+      ctx.lineTo(lx + 2.8, ly - 24);
+      ctx.lineTo(lx + 4.4, ly);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(96,104,112,0.28)";
+      ctx.beginPath();
+      ctx.moveTo(lx + 0.8, ly);
+      ctx.lineTo(lx + 0.5, ly - 24);
+      ctx.lineTo(lx + 2.8, ly - 24);
+      ctx.lineTo(lx + 4.4, ly);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "#c55a48";
-      ctx.fillRect(lx - 2.4, ly - 17, 4.8, 3.4);
-      ctx.fillStyle = "#5c4c44";
       ctx.beginPath();
-      ctx.moveTo(lx - 3.4, ly - 19);
-      ctx.lineTo(lx, ly - 25);
-      ctx.lineTo(lx + 3.4, ly - 19);
+      ctx.moveTo(lx - 3.8, ly - 9);
+      ctx.lineTo(lx - 3.5, ly - 15);
+      ctx.lineTo(lx + 3.5, ly - 15);
+      ctx.lineTo(lx + 3.8, ly - 9);
       ctx.closePath();
       ctx.fill();
-      dab(ctx, lx, ly - 21.5, 2.6, "#ffefb0", 0.95, 0);
+      ctx.fillStyle = "rgba(40,32,30,0.4)";
+      ctx.fillRect(lx + 0.4, ly - 15, 3.2, 6);
+      // gallery, lantern room, dome and finial
+      ctx.fillStyle = "#5c4c44";
+      ctx.fillRect(lx - 4.4, ly - 25, 8.8, 1.4);
+      ctx.fillStyle = "#8c9aa0";
+      ctx.fillRect(lx - 3.2, ly - 30, 6.4, 5);
+      ctx.fillStyle = "#ffe9a6";
+      ctx.fillRect(lx - 1.8, ly - 29, 3.6, 3.8);
+      ctx.fillStyle = "#5c4c44";
+      ctx.beginPath();
+      ctx.moveTo(lx - 3.8, ly - 30);
+      ctx.lineTo(lx, ly - 35.5);
+      ctx.lineTo(lx + 3.8, ly - 30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(lx - 0.4, ly - 37.4, 0.8, 2.2);
+      // keeper's cottage beside the tower
+      const kx = lx + 20;
+      const ky = topAt(kx) + 4;
+      ctx.fillStyle = "rgba(70,86,82,0.34)";
+      ctx.fillRect(kx - 8, ky - 5, 17, 5);
+      ctx.fillStyle = "#f4efe0";
+      ctx.fillRect(kx - 8.5, ky - 9.5, 17, 9.5);
+      ctx.fillStyle = "rgba(88,100,104,0.26)";
+      ctx.fillRect(kx + 1, ky - 9.5, 7.5, 9.5);
+      ctx.fillStyle = "#b0563f";
+      ctx.beginPath();
+      ctx.moveTo(kx - 10.4, ky - 9.5);
+      ctx.lineTo(kx - 4.6, ky - 14.4);
+      ctx.lineTo(kx + 4.6, ky - 14.4);
+      ctx.lineTo(kx + 10.4, ky - 9.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,236,200,0.5)";
+      ctx.beginPath();
+      ctx.moveTo(kx - 10.4, ky - 9.5);
+      ctx.lineTo(kx - 4.6, ky - 14.4);
+      ctx.lineTo(kx - 1.4, ky - 14.4);
+      ctx.lineTo(kx - 5.6, ky - 9.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#8d7a68";
+      ctx.fillRect(kx + 3.2, ky - 16.8, 2, 5.4);
+      ctx.fillStyle = "rgba(255,226,150,0.92)";
+      ctx.fillRect(kx - 5.4, ky - 7.2, 2.6, 3.2);
+      ctx.fillRect(kx + 1.6, ky - 7.2, 2.6, 3.2);
+      ctx.fillStyle = "#6d4f38";
+      ctx.fillRect(kx - 1.2, ky - 5, 2.6, 5);
+      // cottage chimney smoke
+      for (let k = 0; k < 4; k++) {
+        dab(ctx, kx + 4.2 + k * 2.8, ky - 18.6 - k * 3.4, 1.8 + k * 0.5, "rgba(248,246,236,0.5)", 0.42 - k * 0.08, 1, 0.2, 1.4);
+      }
+      // low stone wall and path linking cottage and tower
+      curve(ctx, [[lx + 6, ly + 1], [lx + 12, ly + 2.4], [kx - 10, ky - 1]], "rgba(226,214,186,0.6)", 1.8, 0.8);
+      for (let k = 0; k < 8; k++) {
+        const wx = lx + 7 + k * 3.4;
+        dab(ctx, wx, ly + 3 + Math.sin(k * 0.6) * 1.4, 2.2, pick(r, ["#cfc7b0", "#b5ad98"]), 0.85, 1, 0, 1.4);
+      }
+      treeAt(cx - 90, 13, true);
+      treeAt(cx - 74, 10, true);
+      treeAt(cx + 64, 14, false);
+      treeAt(cx + 84, 11, true);
+      treeAt(cx + 120, 12, false);
+    } else if (seed === 401) {
+      // harbour hamlet with pier, breakwater and moored boats
+      houseAt(cx + 6, 8, "#b9634b");
+      houseAt(cx + 23, 7, "#a85643");
+      houseAt(cx + 38, 8.5, "#6d7f8a");
+      houseAt(cx + 58, 7, "#c47753");
+      houseAt(cx - 32, 7.5, "#b9634b");
+      // stone lookout tower on the left rise
+      const tx = cx - 78;
+      const ty = topAt(tx) + 4;
+      ctx.fillStyle = "#d9d1bd";
+      ctx.fillRect(tx - 3.6, ty - 12, 7.2, 12);
+      ctx.fillStyle = "rgba(84,96,108,0.34)";
+      ctx.fillRect(tx + 0.8, ty - 12, 2.8, 12);
+      ctx.fillStyle = "#a79e88";
+      ctx.fillRect(tx - 4.4, ty - 14, 8.8, 2.2);
+      ctx.fillStyle = "#5c4c44";
+      ctx.fillRect(tx - 4.4, ty - 15.6, 1.8, 1.6);
+      ctx.fillRect(tx - 0.9, ty - 15.6, 1.8, 1.6);
+      ctx.fillRect(tx + 2.6, ty - 15.6, 1.8, 1.6);
+      // breakwater stones reaching out to the right
+      const bwX = cx + 70;
+      const bwY = baseY - 3;
+      for (let k = 0; k < 12; k++) {
+        dab(ctx, bwX + k * 5.4, bwY - k * 0.16 + Math.sin(k) * 0.8, range(r, 3.2, 4.6), pick(r, ["#c9c2ae", "#b1aa98", "#dcd4be"]), 0.92, 1, range(r, -0.3, 0.3), 1.25);
+        dab(ctx, bwX + k * 5.4 + 1.4, bwY + 2 - k * 0.16, 2.6, "rgba(76,96,110,0.5)", 0.5, 1, 0, 1.1);
+      }
+      for (let k = 0; k < 6; k++) {
+        dab(ctx, bwX + 6 + k * 9, bwY + 2.6, 4.2, "rgba(250,253,248,0.8)", 0.68, 0, 0, 2.0);
+      }
+      // timber pier with posts
+      curve(ctx, [[cx + 56, baseY - 2], [cx + 70, baseY - 3.4], [cx + 86, baseY - 4]], "#8a6a4a", 2.2, 0.95);
+      curve(ctx, [[cx + 56, baseY - 3], [cx + 70, baseY - 4.4], [cx + 86, baseY - 5]], "#d2b98c", 1, 0.8);
+      for (const px of [58, 66, 74, 82, 87]) {
+        const py = baseY - 2.2 - (px - 58) * 0.06;
+        curve(ctx, [[px, py], [px, py + 4.4]], "#6d5338", 1.3, 0.9);
+      }
+      // two moored rowing boats
+      for (const [bx, bs] of [[cx + 64, 1], [cx + 78, 0.85]] as [number, number][]) {
+        ctx.fillStyle = "#7a5a40";
+        ctx.beginPath();
+        ctx.moveTo(bx - 6 * bs, baseY - 1.6);
+        ctx.quadraticCurveTo(bx, baseY + 2.6 * bs, bx + 6 * bs, baseY - 1.6);
+        ctx.quadraticCurveTo(bx, baseY - 3.4, bx - 6 * bs, baseY - 1.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#e7d6ae";
+        ctx.fillRect(bx - 4.4 * bs, baseY - 2.4, 8.8 * bs, 0.9);
+      }
+      treeAt(cx - 120, 12, true);
+      treeAt(cx - 102, 9, true);
+      treeAt(cx + 96, 11, false);
+    } else if (seed === 402) {
+      // small chapel with bell gable and cypresses
+      const chx = cx - 18;
+      const chy = topAt(chx) + 4;
+      ctx.fillStyle = "#efe9d8";
+      ctx.fillRect(chx - 9, chy - 6, 18, 6);
+      ctx.fillStyle = "rgba(84,96,104,0.26)";
+      ctx.fillRect(chx + 2, chy - 6, 7, 6);
+      ctx.fillStyle = "#8a6a55";
+      ctx.beginPath();
+      ctx.moveTo(chx - 10, chy - 6);
+      ctx.lineTo(chx - 2, chy - 10.4);
+      ctx.lineTo(chx + 6, chy - 10.4);
+      ctx.lineTo(chx + 10, chy - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#f2ecdc";
+      ctx.fillRect(chx - 11, chy - 11, 4.4, 11);
+      ctx.fillStyle = "#7e8c92";
+      ctx.beginPath();
+      ctx.moveTo(chx - 12, chy - 11);
+      ctx.lineTo(chx - 8.8, chy - 16.4);
+      ctx.lineTo(chx - 5.6, chy - 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,232,160,0.9)";
+      ctx.fillRect(chx - 9.4, chy - 8, 1.8, 2.6);
+      ctx.fillStyle = "#6d5846";
+      ctx.fillRect(chx - 1, chy - 3.2, 2, 3.2);
+      treeAt(cx + 14, 17, true);
+      treeAt(cx + 30, 14, true);
+      treeAt(cx + 46, 15, true);
+      treeAt(cx + 64, 10, false);
+      treeAt(cx - 48, 11, false);
+      treeAt(cx - 72, 13, true);
+    } else if (seed === 404) {
+      // terraced farmstead
+      houseAt(cx - 34, 8, "#b9634b");
+      houseAt(cx - 14, 7, "#a85643");
+      houseAt(cx + 14, 8, "#c47753");
+      for (let k = 0; k < 4; k++) {
+        const ty2 = topAt(cx - 40 + k * 22) + 10 + k * 5;
+        dab(ctx, cx - 30 + k * 14, ty2, 12, k % 2 === 0 ? "rgba(206,220,170,0.55)" : "rgba(226,206,138,0.5)", 0.62, 0, 0.16, 2.6);
+        curve(ctx, [[cx - 54, ty2 + 4], [cx + 2, ty2 + 1]], "rgba(120,148,104,0.5)", 1.2, 0.6);
+      }
+      treeAt(cx + 46, 13, true);
+      treeAt(cx + 68, 11, false);
+      treeAt(cx - 74, 12, true);
+      treeAt(cx - 94, 10, false);
+    } else if (seed === 405) {
+      treeAt(cx - 26, 11, true);
+      treeAt(cx - 8, 13, true);
+      treeAt(cx + 14, 10, false);
+      treeAt(cx + 34, 12, true);
+    } else {
+      // small stone beacon on the far islet
+      const bx2 = cx - 12;
+      const by2 = topAt(bx2) + 4;
+      ctx.fillStyle = "#d6ceb9";
+      ctx.fillRect(bx2 - 2.8, by2 - 9, 5.6, 9);
+      ctx.fillStyle = "rgba(80,94,106,0.32)";
+      ctx.fillRect(bx2 + 0.6, by2 - 9, 2.2, 9);
+      ctx.fillStyle = "#ffe9a6";
+      ctx.fillRect(bx2 - 1.8, by2 - 11.6, 3.6, 2.8);
+      ctx.fillStyle = "#5c4c44";
+      ctx.beginPath();
+      ctx.moveTo(bx2 - 3, by2 - 11.6);
+      ctx.lineTo(bx2, by2 - 14.6);
+      ctx.lineTo(bx2 + 3, by2 - 11.6);
+      ctx.closePath();
+      ctx.fill();
+      treeAt(cx + 18, 10, true);
+      treeAt(cx + 38, 12, false);
+      treeAt(cx + 58, 9, true);
+      treeAt(cx - 40, 9, false);
     }
   }
-  // a tiny distant sailboat
-  const bx = 845;
-  const by = baseY - 2;
-  ctx.fillStyle = "#6d6a62";
-  ctx.beginPath();
-  ctx.moveTo(bx - 10, by);
-  ctx.lineTo(bx + 10, by);
-  ctx.lineTo(bx + 7, by + 3.4);
-  ctx.lineTo(bx - 7, by + 3.4);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#fbf8ee";
-  ctx.beginPath();
-  ctx.moveTo(bx, by - 2);
-  ctx.lineTo(bx, by - 20);
-  ctx.lineTo(bx + 11, by - 4);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "rgba(214,205,188,0.85)";
-  ctx.beginPath();
-  ctx.moveTo(bx - 1.6, by - 3);
-  ctx.lineTo(bx - 1.6, by - 15);
-  ctx.lineTo(bx - 8, by - 4);
-  ctx.closePath();
-  ctx.fill();
+
+  // detached sea stacks with foam collars
+  const stacks: [number, number, number, number][] = [
+    [480, 22, 15, 441],
+    [935, 28, 19, 442],
+    [1535, 20, 13, 443],
+    [1815, 17, 10, 444],
+    [2255, 24, 15, 445],
+  ];
+  for (const [sx, sh, sw, seed] of stacks) {
+    const r = mulberry(seed);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(sx - sw, baseY + 3);
+    ctx.lineTo(sx - sw * 0.55, baseY - sh * 0.55);
+    ctx.lineTo(sx - sw * 0.24, baseY - sh * 0.92);
+    ctx.lineTo(sx + sw * 0.08, baseY - sh);
+    ctx.lineTo(sx + sw * 0.5, baseY - sh * 0.62);
+    ctx.lineTo(sx + sw, baseY + 3);
+    ctx.closePath();
+    const sg = ctx.createLinearGradient(sx - sw, baseY - sh, sx + sw, baseY);
+    sg.addColorStop(0, "rgba(216,212,194,0.95)");
+    sg.addColorStop(0.45, "rgba(152,160,160,0.94)");
+    sg.addColorStop(1, "rgba(92,116,138,0.92)");
+    ctx.fillStyle = sg;
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = "rgba(255,244,218,0.32)";
+    ctx.beginPath();
+    ctx.moveTo(sx - sw, baseY - sh * 0.3);
+    ctx.lineTo(sx - sw * 0.24, baseY - sh * 0.92);
+    ctx.lineTo(sx + sw * 0.08, baseY - sh);
+    ctx.lineTo(sx - sw * 0.05, baseY + 3);
+    ctx.lineTo(sx - sw, baseY + 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(44,68,94,0.3)";
+    ctx.beginPath();
+    ctx.moveTo(sx + sw * 0.08, baseY - sh);
+    ctx.lineTo(sx + sw * 0.5, baseY - sh * 0.62);
+    ctx.lineTo(sx + sw, baseY + 3);
+    ctx.lineTo(sx + sw * 0.22, baseY + 3);
+    ctx.closePath();
+    ctx.fill();
+    curve(
+      ctx,
+      [
+        [sx - sw * 0.1, baseY - sh * 0.7],
+        [sx + sw * 0.08, baseY - sh * 0.42],
+        [sx + sw * 0.18, baseY - sh * 0.1],
+      ],
+      "rgba(50,70,92,0.4)",
+      1.2,
+      0.8,
+    );
+    dab(ctx, sx - sw * 0.22, baseY - sh * 0.86, range(r, 3, 5), "#8ab08f", 0.7, 1, 0, 1.4);
+    ctx.restore();
+    for (let i = 0; i < 4; i++) {
+      dab(ctx, sx + range(r, -sw * 1.1, sw * 1.1), baseY + range(r, 1, 5), range(r, 4, 8), pick(r, ["#ffffff", "#edf7f4", "#f8fbf4"]), range(r, 0.55, 0.85), 0, 0, 2.1);
+    }
+  }
+
+  // distant sailboats
+  tinySailboat(ctx, 845, baseY - 2, 1);
+  tinySailboat(ctx, 1470, baseY - 1, 0.72, "#f7f2e4", "#77736a");
+
+  // tiny gulls wheeling over the islands
+  for (const [gx, gy, gs] of [
+    [520, 96, 2.2],
+    [560, 106, 1.8],
+    [1010, 88, 2.4],
+    [1340, 82, 2.0],
+    [1400, 94, 1.7],
+    [1980, 104, 1.9],
+  ] as [number, number, number][]) {
+    curve(ctx, [[gx - gs * 2.2, gy - gs * 0.5], [gx - gs * 0.8, gy + gs * 0.1], [gx, gy]], "rgba(250,251,246,0.9)", 1.5, 0.85);
+    curve(ctx, [[gx, gy], [gx + gs * 1.0, gy - gs * 0.6], [gx + gs * 2.3, gy - gs * 0.4]], "rgba(250,251,246,0.9)", 1.5, 0.85);
+  }
+
+  // soft haze layer rolling along the horizon at the island bases
+  const hz = ctx.createLinearGradient(0, baseY - 34, 0, baseY + 14);
+  hz.addColorStop(0, "rgba(228,240,238,0)");
+  hz.addColorStop(0.72, "rgba(228,240,238,0.2)");
+  hz.addColorStop(1, "rgba(230,242,238,0.34)");
+  ctx.fillStyle = hz;
+  ctx.fillRect(0, baseY - 34, w, 48);
 }
 
 function paintSeaWater(ctx: Ctx) {
   const w = stripW("sea", 0.2);
   const h = 176;
   const rng = mulberry(4222);
+  // depth bands from pale aqua at the horizon to deep blue in the foreground
   const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, "#c6e4e5");
-  g.addColorStop(0.08, "#9ed2df");
-  g.addColorStop(0.28, "#69b0cf");
-  g.addColorStop(0.58, "#418cb4");
-  g.addColorStop(0.84, "#2f76a0");
-  g.addColorStop(1, "#286790");
+  g.addColorStop(0, "#d3edea");
+  g.addColorStop(0.06, "#a9dbe2");
+  g.addColorStop(0.18, "#78c0d8");
+  g.addColorStop(0.4, "#4f9fc6");
+  g.addColorStop(0.66, "#3781ab");
+  g.addColorStop(0.86, "#296c95");
+  g.addColorStop(1, "#225d84");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
-  // crisp horizon line
-  ctx.fillStyle = "rgba(248,252,246,0.85)";
-  ctx.fillRect(0, 0, w, 2.2);
-  // horizontal swell bands and ripple strokes
-  for (let i = 0; i < 110; i++) {
-    const y = range(rng, 6, h - 16);
-    const x = range(rng, -30, w);
-    const len = range(rng, 18, 70) * (0.5 + y / h);
-    const col = rng() < 0.5 ? pick(rng, ["#d9eff2", "#bfe2ea", "#eaf6f4"]) : pick(rng, ["#2b6c94", "#357fa8", "#235f86"]);
-    curve(ctx, [[x, y], [x + len * 0.5, y + range(rng, -2, 2)], [x + len, y + range(rng, -3, 3)]], col, range(rng, 1.1, 3), range(rng, 0.25, 0.58));
-  }
-  // soft cloud reflections near the horizon
+  // painterly depth ribbons layered into the water
   for (let i = 0; i < 16; i++) {
-    const x = range(rng, 0, w);
-    dab(ctx, x, range(rng, 8, 34), range(rng, 30, 70), pick(rng, ["#eaf5f2", "#f7f8ee", "#d7ecee"]), range(rng, 0.16, 0.34), 1, 0, range(rng, 2.4, 3.8));
+    const y = range(rng, 8, h - 6);
+    const t = y / h;
+    const col = pick(
+      rng,
+      t < 0.35
+        ? ["#bfe4e6", "#9fd4de", "#d2ecea"]
+        : t < 0.7
+          ? ["#3f90b8", "#55a6c8", "#2f7ba4"]
+          : ["#23719a", "#2e7fa8", "#1f648c"],
+    );
+    dab(ctx, range(rng, -100, w + 100), y, range(rng, 5, 12), col, range(rng, 0.1, 0.2), 0, 0, range(rng, 7, 12));
   }
-  // sun glitter path (broad shimmering patch + scattered sparkles)
+  // soft cloud reflections mirrored just under the horizon
+  const reflCols = ["#eef7f3", "#fbfaf1", "#dcefee", "#ffffff"];
+  for (let i = 0; i < 26; i++) {
+    const x = range(rng, 0, w);
+    const y = range(rng, 7, 40);
+    const r = range(rng, 10, 26) * (0.7 + y / 46);
+    dab(ctx, x, y, r, pick(rng, reflCols), range(rng, 0.12, 0.28), 0, 0, range(rng, 2.6, 4.2));
+  }
+  // crisp horizon line with a thin spill of light below it
+  ctx.fillStyle = "rgba(252,252,244,0.5)";
+  ctx.fillRect(0, 2, w, 1.4);
+  ctx.fillStyle = "rgba(248,252,246,0.88)";
+  ctx.fillRect(0, 0, w, 2.2);
+  // long gentle swell bands rolling across
+  for (let i = 0; i < 16; i++) {
+    const y = range(rng, 10, h - 14);
+    const t = y / h;
+    const x = range(rng, -60, w);
+    const len = range(rng, 140, 320) * (0.55 + t * 0.9);
+    const col = rng() < 0.5 ? "rgba(214,240,240,0.5)" : "rgba(22,72,104,0.4)";
+    curve(
+      ctx,
+      [[x, y], [x + len * 0.5, y + range(rng, -2.5, 2.5)], [x + len, y + range(rng, -1.5, 1.5)]],
+      col,
+      range(rng, 2.4, 5.2),
+      range(rng, 0.2, 0.4),
+    );
+  }
+  // broken swell and ripple pattern: cool troughs with lit crests riding above
+  for (let i = 0; i < 96; i++) {
+    const y = range(rng, 8, h - 10);
+    const t = y / h;
+    const x = range(rng, -30, w + 10);
+    const len = range(rng, 16, 36) * (0.55 + t * 1.15);
+    const tilt = range(rng, -2.2, 2.2);
+    curve(
+      ctx,
+      [[x, y + 1.6 + t * 1.4], [x + len * 0.5, y + 1.4 + tilt * 0.5], [x + len, y + 2 + t]],
+      "rgba(24,78,110,0.42)",
+      Math.max(1, 1 + t * 1.6),
+      0.5,
+    );
+    const crestCol = t < 0.4 ? pick(rng, ["#d8f2f1", "#c2e6eb", "#eaf7f4"]) : pick(rng, ["#a9d6e2", "#bfe2e8", "#8fc6da"]);
+    curve(
+      ctx,
+      [[x + 1, y], [x + len * 0.5, y - 0.6 + tilt * 0.5], [x + len - 2, y + 0.4]],
+      crestCol,
+      Math.max(1, 1.1 + t * 1.9),
+      range(rng, 0.32, 0.68),
+    );
+  }
+  // sun-glitter path widening toward the foreground
   const gx = w * 0.36;
+  for (let i = 0; i < 26; i++) {
+    const t = Math.pow(rng(), 0.9);
+    const y = 5 + t * (h - 22);
+    const spread = 8 + t * 150;
+    const x = gx + (rng() - 0.5) * 2 * spread * 0.7;
+    dab(ctx, x, y, range(rng, 5, 11) * (0.7 + t * 0.7), pick(rng, ["#ffe9b4", "#fff1c8", "#fbe3a2"]), range(rng, 0.1, 0.2), 0, 0, range(rng, 3, 5));
+  }
   for (let i = 0; i < 110; i++) {
-    const t = Math.pow(rng(), 1.5);
-    const y = 4 + t * (h - 30);
-    const spread = 34 + t * 190;
+    const t = Math.pow(rng(), 1.35);
+    const y = 4 + t * (h - 16);
+    const spread = 10 + t * 175;
     const x = gx + (rng() - 0.5) * 2 * spread;
-    const r = range(rng, 1.4, 4.2) * (0.7 + t * 0.7);
-    dab(ctx, x, y, r, pick(rng, ["#fff9df", "#fffdf2", "#f6ecc6"]), range(rng, 0.4, 0.88), 0, 0, range(rng, 1.8, 3.4));
+    const r = range(rng, 1.2, 3.4) * (0.65 + t * 0.8);
+    const col = pick(rng, ["#fff9df", "#fffdf2", "#f6ecc6", "#ffeebd"]);
+    if (rng() < 0.55) {
+      dab(ctx, x, y, r, col, range(rng, 0.55, 0.95), 3, range(rng, -0.08, 0.08), range(rng, 2.2, 4.2));
+    } else {
+      dab(ctx, x, y, r, col, range(rng, 0.5, 0.92), 0, 0, range(rng, 1.8, 3.4));
+    }
   }
-  for (let i = 0; i < 70; i++) {
+  // small bright glints scattered across the open water near the horizon
+  for (let i = 0; i < 42; i++) {
     const x = range(rng, 0, w);
-    const y = range(rng, 3, 60);
-    dab(ctx, x, y, range(rng, 1.2, 3), pick(rng, ["#ffffff", "#fff8dc"]), range(rng, 0.4, 0.8), 0, 0, range(rng, 1.6, 2.8));
+    const y = range(rng, 4, 64);
+    dab(ctx, x, y, range(rng, 1.1, 2.6), pick(rng, ["#ffffff", "#fff8dc", "#e8f7f3"]), range(rng, 0.4, 0.8), 0, 0, range(rng, 1.6, 2.8));
   }
-  // white foam flecks
-  for (let i = 0; i < 34; i++) {
+  // white foam flecks on the wave crests
+  for (let i = 0; i < 46; i++) {
+    const y = range(rng, 16, h - 12);
+    const t = y / h;
     const x = range(rng, 0, w);
-    const y = range(rng, 12, h - 24);
-    curve(ctx, [[x, y], [x + range(rng, 6, 16), y + range(rng, -1, 1)]], "rgba(255,255,248,0.75)", range(rng, 1, 2), range(rng, 0.4, 0.75));
+    curve(
+      ctx,
+      [[x, y], [x + range(rng, 5, 14) * (0.6 + t * 0.8), y + range(rng, -1.4, 1.4)]],
+      "rgba(255,255,250,0.82)",
+      range(rng, 0.9, 1.9),
+      range(rng, 0.45, 0.8),
+    );
   }
   // bottom feather so the water tucks under the land
   ctx.save();
@@ -2142,8 +2693,8 @@ function paintSeaWater(ctx: Ctx) {
 }
 
 function paintSeaCliffs(ctx: Ctx) {
-  const rng = mulberry(4333);
   const waterY = 288;
+  const stripWidth = stripW("sea", 0.32);
   type Headland = { x0: number; x1: number; top: number; seed: number };
   const heads: Headland[] = [
     { x0: 70, x1: 900, top: 136, seed: 431 },
@@ -2155,9 +2706,10 @@ function paintSeaCliffs(ctx: Ctx) {
     const r = mulberry(hd.seed);
     const span = hd.x1 - hd.x0;
     const topY = (x: number) => {
-      const t = (x - hd.x0) / span;
-      const plateau = Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 0.55;
-      return waterY - (waterY - hd.top) * plateau + Math.sin(x * 0.035 + hd.seed) * 5;
+      const t = Math.min(1, Math.max(0, (x - hd.x0) / span));
+      const plateau = Math.pow(Math.sin(Math.PI * t), 0.48);
+      const steps = 0.92 + 0.08 * Math.sin(t * 15 + hd.seed * 0.01);
+      return waterY - (waterY - hd.top) * plateau * steps + Math.sin(x * 0.035 + hd.seed) * 4.5;
     };
     ctx.save();
     ctx.beginPath();
@@ -2166,25 +2718,56 @@ function paintSeaCliffs(ctx: Ctx) {
     ctx.lineTo(hd.x1 + 40, waterY + 4);
     ctx.closePath();
     const g = ctx.createLinearGradient(hd.x0, hd.top, hd.x1, waterY);
-    g.addColorStop(0, "#d6cbb2");
-    g.addColorStop(0.4, "#b3a78f");
-    g.addColorStop(0.75, "#7c8a9f");
-    g.addColorStop(1, "#5f7389");
+    g.addColorStop(0, "#ead9b8");
+    g.addColorStop(0.22, "#d5c4a2");
+    g.addColorStop(0.48, "#ab9d85");
+    g.addColorStop(0.72, "#7f879a");
+    g.addColorStop(0.9, "#5d6f8a");
+    g.addColorStop(1, "#4c5f7c");
     ctx.fillStyle = g;
     ctx.fill();
     ctx.clip();
-    // shadowed rock faces on the right side
-    for (let i = 0; i < 26; i++) {
-      const x = range(r, hd.x0, hd.x1);
-      const y = range(r, hd.top + 22, waterY);
-      const dir = rng() < 0.55 ? 1 : -1;
-      dab(ctx, x, y, range(r, 16, 42), dir > 0 ? pick(r, ["#667b94", "#7b8da4", "#566b85"]) : pick(r, ["#f0e6cf", "#e3d6bd", "#f7eedb"]), range(r, 0.24, 0.5), 1, range(r, 0.8, 1.5), 1.6);
+
+    // big angular facet planes: sunlit left faces, cool shadow right faces
+    const facetN = Math.round(span / 62);
+    for (let i = 0; i < facetN; i++) {
+      const fx = hd.x0 + range(r, 0.04, 0.96) * span;
+      const top = topY(fx) + range(r, 8, 24);
+      const fw = range(r, 30, 72);
+      const lean = range(r, -26, 34);
+      ctx.beginPath();
+      ctx.moveTo(fx, top);
+      ctx.lineTo(fx + fw, top + range(r, 8, 24));
+      ctx.lineTo(fx + fw * 0.72 + lean, waterY + 6);
+      ctx.lineTo(fx - fw * 0.3 + lean * 0.6, waterY + 6);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 === 0 ? "rgba(255,244,218,0.26)" : "rgba(48,66,96,0.3)";
+      ctx.fill();
     }
-    // vertical cliff cracks / strata
-    for (let i = 0; i < 34; i++) {
-      const x = range(r, hd.x0 + 8, hd.x1 - 8);
-      const y0 = topY(x) + range(r, 14, 60);
-      const len = range(r, 26, 86);
+    // cool vertical falloff into the water
+    const shade = ctx.createLinearGradient(0, hd.top, 0, waterY + 4);
+    shade.addColorStop(0, "rgba(40,58,88,0)");
+    shade.addColorStop(0.55, "rgba(40,58,88,0.14)");
+    shade.addColorStop(1, "rgba(34,50,80,0.56)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(hd.x0 - 30, hd.top, span + 70, waterY - hd.top + 8);
+
+    // rock strata following the cliff contours
+    for (let k = 1; k <= 3; k++) {
+      const pts: [number, number][] = [];
+      for (let x = hd.x0, i = 0; x <= hd.x1; x += 24, i++) {
+        const frac = k / 4;
+        const y = topY(x) + (waterY - topY(x)) * (frac + Math.sin(x * 0.03 + k * 2 + hd.seed) * 0.05);
+        pts.push([x, y]);
+      }
+      curve(ctx, pts, k % 2 === 0 ? "rgba(252,242,216,0.3)" : "rgba(44,62,92,0.34)", k === 2 ? 2.4 : 1.7, 0.72);
+    }
+    // vertical cracks and rock ribs
+    const crackN = Math.round(span / 28);
+    for (let i = 0; i < crackN; i++) {
+      const x = hd.x0 + range(r, 0.03, 0.97) * span;
+      const y0 = topY(x) + range(r, 12, 52);
+      const len = range(r, 26, 78);
       const lean = range(r, -10, 16);
       curve(
         ctx,
@@ -2193,39 +2776,242 @@ function paintSeaCliffs(ctx: Ctx) {
           [x + lean * 0.5 + range(r, -4, 4), y0 + len * 0.5],
           [x + lean, Math.min(waterY - 2, y0 + len)],
         ],
-        rng() < 0.5 ? "rgba(62,78,102,0.34)" : "rgba(250,242,224,0.34)",
-        range(r, 1.4, 3.4),
-        range(r, 0.5, 0.85),
+        r() < 0.5 ? "rgba(58,74,100,0.36)" : "rgba(252,242,220,0.34)",
+        range(r, 1.4, 3.2),
+        range(r, 0.55, 0.85),
       );
     }
-    // grassy cap over the top
-    for (let x = hd.x0 - 6; x <= hd.x1 + 6; x += 5) {
+
+    // grassy cap, hanging tufts and wildflowers along the top
+    for (let x = hd.x0 - 6; x <= hd.x1 + 6; x += 7) {
       const y = topY(x);
-      dab(ctx, x, y + range(r, 2, 10), range(r, 12, 24), pick(r, ["#a4cf84", "#b8d98f", "#8dc078", "#cbe29c"]), range(r, 0.75, 0.96), 1, 0, 1.45);
-      if (rng() < 0.65) {
-        dab(ctx, x + range(r, -6, 6), y + range(r, 12, 30), range(r, 7, 14), pick(r, ["#7bb173", "#69a36c", "#8dc07b"]), range(r, 0.55, 0.85), 1, r() * 6, 1.3);
+      const lip = Math.min(1, Math.max(0, Math.sin(Math.PI * ((x - hd.x0) / span))));
+      if (lip < 0.08) continue;
+      dab(
+        ctx,
+        x,
+        y + range(r, 3, 9),
+        range(r, 12, 22),
+        pick(r, ["#a4cf84", "#b8d98f", "#cbe29c", "#96c47c"]),
+        range(r, 0.78, 0.96),
+        1,
+        range(r, -0.2, 0.2),
+        1.5,
+      );
+      if (r() < 0.7) {
+        dab(
+          ctx,
+          x + range(r, -6, 6),
+          y + range(r, 13, 30),
+          range(r, 7, 14),
+          pick(r, ["#7bb173", "#69a36c", "#8dc07b"]),
+          range(r, 0.6, 0.86),
+          1,
+          range(r, -0.4, 0.4),
+          1.35,
+        );
       }
-      if (rng() < 0.35) {
-        curve(ctx, [[x, y + 2], [x + range(r, -4, 4), y - range(r, 5, 12)]], pick(r, ["#d7e9a5", "#a8ce82", "#c4dd96"]), 1.4, 0.8);
+      if (r() < 0.45) {
+        curve(ctx, [[x, y + 3], [x + range(r, -4, 4), y - range(r, 5, 11)]], pick(r, ["#d7e9a5", "#a8ce82", "#c4dd96"]), 1.4, 0.82);
       }
     }
-    // boulders and foam at the waterline
-    for (let i = 0; i < 16; i++) {
-      const x = range(r, hd.x0, hd.x1);
-      dab(ctx, x, waterY + range(r, -6, 2), range(r, 8, 20), pick(r, ["#c7c2b2", "#9ea4ad", "#ded8c8", "#7f8a9b"]), range(r, 0.6, 0.9), 1, r() * 3, 1.35);
-      if (rng() < 0.7) {
-        dab(ctx, x + range(r, -12, 12), waterY + range(r, 2, 8), range(r, 7, 16), pick(r, ["#ffffff", "#eef6f4", "#f8fbf4"]), range(r, 0.55, 0.85), 1, 0, 2.2);
+    // cliff-lip shadow just under the turf
+    for (let x = hd.x0; x <= hd.x1; x += 16) {
+      if (Math.sin(Math.PI * ((x - hd.x0) / span)) < 0.12) continue;
+      const y = topY(x);
+      dab(ctx, x + 3, y + range(r, 16, 24), range(r, 8, 15), "rgba(52,66,86,0.34)", 0.5, 1, range(r, -0.2, 0.2), 1.8);
+    }
+    // wildflower clusters on the turf
+    for (let i = 0; i < Math.round(span / 90); i++) {
+      const fx = hd.x0 + range(r, 0.12, 0.88) * span;
+      const fy = topY(fx) + range(r, 2, 9);
+      const col = pick(r, ["#fffaf0", "#ffe07a", "#f7b8c4", "#fff2b8"]);
+      for (let k = 0; k < 5; k++) {
+        dab(ctx, fx + range(r, -11, 11), fy + range(r, -3, 4), range(r, 1.5, 2.5), col, range(r, 0.75, 0.94), 2, r() * 3, 1.3);
       }
     }
-    // wind-bent pines on the clifftop
-    const pines = hd.seed === 431 ? 4 : 2;
-    for (let i = 0; i < pines; i++) {
-      const px = range(r, hd.x0 + span * 0.22, hd.x1 - span * 0.22);
+
+    // cliff path with tiny posts and rail along the plateau
+    const pathSpan: [number, number] = hd.seed === 431 ? [0.16, 0.74] : [0.3, 0.66];
+    const pathPts: [number, number][] = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = pathSpan[0] + (pathSpan[1] - pathSpan[0]) * (i / 16);
+      const x = hd.x0 + span * t;
+      pathPts.push([x, topY(x) + 8 + Math.sin(t * 22 + hd.seed) * 2.2]);
+    }
+    curve(ctx, pathPts, "rgba(96,82,60,0.42)", 4.6, 0.6);
+    curve(ctx, pathPts, "rgba(242,230,200,0.86)", 3, 0.9);
+    curve(ctx, pathPts.map(([x, y]) => [x, y - 0.9] as [number, number]), "rgba(255,246,220,0.6)", 1.2, 0.8);
+    for (let i = 2; i < 15; i++) {
+      const [ax, ay] = pathPts[i];
+      const [bx, by] = pathPts[i + 1];
+      curve(ctx, [[ax, ay - 6.6], [bx, by - 6.6]], "rgba(176,142,100,0.82)", 1.1, 0.8);
+    }
+    for (let i = 2; i <= 15; i++) {
+      const [px, py] = pathPts[i];
+      ctx.fillStyle = "rgba(94,68,46,0.92)";
+      ctx.fillRect(px - 0.8, py - 8, 1.6, 9);
+      ctx.fillStyle = "rgba(204,166,120,0.75)";
+      ctx.fillRect(px - 0.8, py - 8, 0.6, 9);
+    }
+
+    // wind-bent pines with layered canopies
+    const pineTs = hd.seed === 431 ? [0.1, 0.28, 0.55, 0.82, 0.94] : [0.18, 0.62, 0.82];
+    for (let i = 0; i < pineTs.length; i++) {
+      const px = hd.x0 + span * (pineTs[i] + range(r, -0.03, 0.03));
       const py = topY(px) + 4;
-      bentPine(ctx, r, px, py, range(r, 0.8, 1.25));
+      bentPine(ctx, r, px, py, range(r, 0.85, 1.35));
+    }
+    // tiny lookout hut with a flag on the main headland
+    if (hd.seed === 431) {
+      const lx = hd.x0 + span * 0.44;
+      const ly = topY(lx) + 6;
+      ctx.fillStyle = "rgba(72,62,44,0.4)";
+      ctx.fillRect(lx - 9, ly - 2, 20, 3);
+      ctx.fillStyle = "#efe6d0";
+      ctx.fillRect(lx - 8, ly - 11, 16, 11);
+      ctx.fillStyle = "rgba(88,96,100,0.28)";
+      ctx.fillRect(lx + 1, ly - 11, 7, 11);
+      ctx.fillStyle = "#8b6a55";
+      ctx.beginPath();
+      ctx.moveTo(lx - 10, ly - 11);
+      ctx.lineTo(lx - 5, ly - 15.6);
+      ctx.lineTo(lx + 5, ly - 15.6);
+      ctx.lineTo(lx + 10, ly - 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,232,160,0.92)";
+      ctx.fillRect(lx - 4.4, ly - 8.4, 3, 3.2);
+      ctx.fillStyle = "#6d4f38";
+      ctx.fillRect(lx + 0.6, ly - 4.6, 3, 4.6);
+      curve(ctx, [[lx + 9, ly - 12], [lx + 9, ly - 26]], "#6b5540", 1.4, 0.95);
+      ctx.fillStyle = "#c55a48";
+      ctx.beginPath();
+      ctx.moveTo(lx + 9, ly - 26);
+      ctx.lineTo(lx + 18, ly - 23.4);
+      ctx.lineTo(lx + 9, ly - 20.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,240,214,0.4)";
+      ctx.beginPath();
+      ctx.moveTo(lx + 9, ly - 26);
+      ctx.lineTo(lx + 14, ly - 24.4);
+      ctx.lineTo(lx + 9, ly - 23);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // sea cave mouth in the cliff face
+    {
+      const caveT = hd.seed === 431 ? 0.8 : 0.5;
+      const cxp = hd.x0 + span * caveT;
+      const cy0 = topY(cxp) + (waterY - topY(cxp)) * (hd.seed === 431 ? 0.53 : 0.66);
+      const cw = hd.seed === 431 ? 19 : 12;
+      const ch = hd.seed === 431 ? 26 : 17;
+      dab(ctx, cxp, cy0 + ch * 0.5, cw * 1.5, "rgba(48,66,92,0.4)", 0.5, 1, 0, 1.5);
+      ctx.beginPath();
+      ctx.moveTo(cxp - cw, cy0 + ch * 0.55);
+      ctx.quadraticCurveTo(cxp - cw * 0.9, cy0 - ch * 0.35, cxp - cw * 0.15, cy0 - ch * 0.5);
+      ctx.quadraticCurveTo(cxp + cw * 0.65, cy0 - ch * 0.42, cxp + cw * 0.92, cy0 + ch * 0.55);
+      ctx.closePath();
+      const cg = ctx.createLinearGradient(0, cy0 - ch * 0.5, 0, cy0 + ch * 0.55);
+      cg.addColorStop(0, "#2a3c56");
+      cg.addColorStop(0.7, "#1d2c42");
+      cg.addColorStop(1, "#3a5670");
+      ctx.fillStyle = cg;
+      ctx.fill();
+      curve(
+        ctx,
+        [
+          [cxp - cw * 0.92, cy0 + ch * 0.2],
+          [cxp - cw * 0.84, cy0 - ch * 0.32],
+          [cxp - cw * 0.15, cy0 - ch * 0.5],
+          [cxp + cw * 0.42, cy0 - ch * 0.4],
+        ],
+        "rgba(250,236,208,0.62)",
+        1.8,
+        0.85,
+      );
+      for (let k = 0; k < 5; k++) {
+        dab(ctx, cxp + range(r, -cw * 0.9, cw * 0.9), cy0 + ch * 0.56 + range(r, -2, 3), range(r, 3, 6), "#f6fbf6", range(r, 0.5, 0.8), 0, 0, 2.0);
+      }
+    }
+    // boulders and foam splash at the waterline
+    const rockN = Math.round(span / 44);
+    for (let i = 0; i < rockN; i++) {
+      const x = hd.x0 + range(r, 0.02, 0.98) * span;
+      const rr = range(r, 8, 19);
+      dab(ctx, x, waterY + range(r, -7, 1), rr, pick(r, ["#c7c2b2", "#9ea4ad", "#ded8c8", "#7f8a9b"]), 0.92, 1, range(r, -0.3, 0.3), 1.3);
+      dab(ctx, x - rr * 0.3, waterY - rr * 0.42, rr * 0.52, "#ece4cf", 0.78, 1, -0.25, 1.15);
+      dab(ctx, x + rr * 0.42, waterY + range(r, 0, 4), rr * 0.6, "rgba(70,92,116,0.55)", 0.55, 1, 0.2, 1.2);
+      if (r() < 0.8) {
+        dab(ctx, x + range(r, -16, 16), waterY + range(r, 1, 8), range(r, 7, 16), pick(r, ["#ffffff", "#eef6f4", "#f8fbf4"]), range(r, 0.55, 0.85), 0, 0, 2.3);
+      }
+    }
+    // wave splashes against the cliff base
+    for (let i = 0; i < Math.round(span / 90); i++) {
+      const x = hd.x0 + range(r, 0.1, 0.9) * span;
+      curve(ctx, [[x - 12, waterY + 2], [x, waterY - 10], [x + 11, waterY + 2]], "rgba(250,253,248,0.75)", 2.2, 0.75);
+      dab(ctx, x, waterY - 12, 7, "#ffffff", 0.6, 0, 0, 1.9);
+    }
+    // atmospheric haze veil on the farther headlands
+    if (hd.seed >= 433) {
+      ctx.fillStyle = "rgba(204,222,228,0.16)";
+      ctx.fillRect(hd.x0 - 30, hd.top - 10, span + 80, waterY - hd.top + 20);
+    }
+    ctx.restore();
+
+    // nesting gulls perched on the clifftop
+    const gullN = hd.seed === 431 ? 4 : 2;
+    for (let i = 0; i < gullN; i++) {
+      const gx = hd.x0 + range(r, 0.16, 0.86) * span;
+      const gy = topY(gx) - 2;
+      dab(ctx, gx, gy, 2.6, "#fbfaf3", 0.95, 1, 0.1, 1.7);
+      dab(ctx, gx + 2.2, gy - 1.4, 1.5, "#fbfaf3", 0.95, 1, 0, 1.2);
+      dab(ctx, gx - 1.6, gy - 0.4, 2.1, "#8b99a4", 0.85, 1, 0.25, 1.5);
+      ctx.fillStyle = "#e0a04c";
+      ctx.fillRect(gx + 3.2, gy - 1.7, 1.6, 0.9);
+    }
+  }
+
+  // detached sea arch in the channel between headlands
+  {
+    const ar = mulberry(4401);
+    const ax = 1120;
+    const ay = waterY;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(ax - 44, ay + 4);
+    ctx.quadraticCurveTo(ax - 42, ay - 46, ax - 20, ay - 58);
+    ctx.quadraticCurveTo(ax + 4, ay - 68, ax + 28, ay - 50);
+    ctx.quadraticCurveTo(ax + 44, ay - 34, ax + 50, ay + 4);
+    ctx.closePath();
+    const ag = ctx.createLinearGradient(ax - 44, ay - 64, ax + 50, ay);
+    ag.addColorStop(0, "#d9cdb2");
+    ag.addColorStop(0.45, "#a5a093");
+    ag.addColorStop(1, "#5e7389");
+    ctx.fillStyle = ag;
+    ctx.fill();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    ctx.moveTo(ax - 18, ay + 4);
+    ctx.quadraticCurveTo(ax - 15, ay - 24, ax + 2, ay - 30);
+    ctx.quadraticCurveTo(ax + 18, ay - 24, ax + 20, ay + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+    curve(ctx, [[ax - 40, ay - 4], [ax - 38, ay - 40], [ax - 20, ay - 56], [ax + 2, ay - 64]], "rgba(255,246,224,0.7)", 2.4, 0.85);
+    for (let k = 0; k < 7; k++) {
+      dab(ctx, ax + range(ar, -52, 56), ay + range(ar, 2, 8), range(ar, 6, 12), pick(ar, ["#ffffff", "#eef7f4"]), range(ar, 0.55, 0.85), 0, 0, 2.2);
     }
     ctx.restore();
   }
+
+  // soft sea haze band along the waterline
+  const haze = ctx.createLinearGradient(0, waterY - 40, 0, waterY + 18);
+  haze.addColorStop(0, "rgba(228,238,236,0)");
+  haze.addColorStop(1, "rgba(228,238,236,0.22)");
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, waterY - 40, stripWidth, 60);
 }
 
 function paintSeaRidge(ctx: Ctx) {
@@ -2235,54 +3021,266 @@ function paintSeaRidge(ctx: Ctx) {
   const crest = (x: number) =>
     276 + Math.sin(x * 0.0019 + 1.2) * 22 + Math.sin(x * 0.0043 + 0.4) * 12 + Math.sin(x * 0.0091 + 2) * 5;
   const g = ctx.createLinearGradient(0, 240, 0, h);
-  g.addColorStop(0, "#b2d690");
-  g.addColorStop(0.28, "#86bc78");
-  g.addColorStop(0.62, "#629d6c");
-  g.addColorStop(1, "#488560");
+  g.addColorStop(0, "#b6d993");
+  g.addColorStop(0.28, "#88be7a");
+  g.addColorStop(0.62, "#649e6d");
+  g.addColorStop(1, "#478460");
   ridgeFill(ctx, w, crest, h, g);
-  // sunlit dune-grass crest
-  for (let x = -20; x < w + 20; x += 4) {
+
+  // warm sunlit dune-grass crest rim
+  for (let x = -20; x < w + 20; x += 7.4) {
     const y = crest(x);
-    if (rng() < 0.8) {
-      dab(ctx, x, y + range(rng, 2, 9), range(rng, 9, 19), pick(rng, ["#dceca8", "#cfe49a", "#e8f2c0"]), range(rng, 0.45, 0.82), 1, 0, 1.8);
+    if (rng() < 0.92) {
+      dab(
+        ctx,
+        x,
+        y + range(rng, 2, 8),
+        range(rng, 10, 19),
+        pick(rng, ["#e3efb4", "#d7e8a2", "#f0f6c8", "#cbe296"]),
+        range(rng, 0.5, 0.86),
+        1,
+        range(rng, -0.1, 0.06),
+        1.9,
+      );
     }
   }
-  for (let i = 0; i < 140; i++) {
+  // grass texture, sunlit slopes and cool hollows
+  for (let i = 0; i < 110; i++) {
     const x = range(rng, 0, w);
     const y = crest(x) + range(rng, 10, 160);
     const light = rng() < 0.5;
-    dab(ctx, x, y, range(rng, 16, 46), light ? pick(rng, ["#a2cd86", "#b7d894", "#c8e09f"]) : pick(rng, ["#4a8760", "#3e7a58", "#5b966a"]), range(rng, 0.2, 0.42), 1, range(rng, -0.18, 0.18), range(rng, 1.9, 3.2));
+    dab(
+      ctx,
+      x,
+      y,
+      range(rng, 16, 46),
+      light ? pick(rng, ["#a2cd86", "#b7d894", "#c8e09f"]) : pick(rng, ["#4a8760", "#3e7a58", "#5b966a", "#356e52"]),
+      range(rng, 0.22, 0.44),
+      1,
+      range(rng, -0.18, 0.18),
+      range(rng, 1.9, 3.2),
+    );
+  }
+  // soft cloud shadows pooled across the slope
+  for (let i = 0; i < 7; i++) {
+    const cx = range(rng, 60, w - 60);
+    const cy = crest(cx) + range(rng, 34, 120);
+    const rw = range(rng, 44, 84);
+    dab(ctx, cx, cy, rw, "#2f6a52", 0.14, 0, 0.04, 2.9);
+    dab(ctx, cx + rw * 0.5, cy + range(rng, -4, 4), rw * 0.72, "#39745a", 0.12, 0, 0, 2.6);
+    dab(ctx, cx - rw * 0.42, cy + range(rng, -3, 3), rw * 0.56, "#2f6a52", 0.1, 0, 0, 2.4);
   }
   // sandy patches near the crest
   for (let i = 0; i < 14; i++) {
     const x = range(rng, 0, w);
     const y = crest(x) + range(rng, 12, 48);
-    dab(ctx, x, y, range(rng, 18, 36), pick(rng, ["#e4d8b8", "#d7c9a6", "#f0e6ca"]), range(rng, 0.28, 0.5), 1, range(rng, -0.4, 0.4), 2.2);
+    dab(ctx, x, y, range(rng, 18, 36), pick(rng, ["#e4d8b8", "#d7c9a6", "#f0e6ca"]), range(rng, 0.3, 0.52), 1, range(rng, -0.4, 0.4), 2.3);
   }
-  // coastal shrubs and pines
-  for (let i = 0; i < 24; i++) {
+
+  // winding sandy path across the ridge
+  const pathY = (x: number) => crest(x) + 46 + Math.sin(x * 0.007 + 1.4) * 11;
+  ctx.save();
+  ctx.strokeStyle = "rgba(120,102,72,0.42)";
+  ctx.lineWidth = 10;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-20, pathY(-20));
+  for (let x = 0; x <= w + 20; x += 42) ctx.lineTo(x, pathY(x));
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(236,222,186,0.85)";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(-20, pathY(-20) - 0.6);
+  for (let x = 0; x <= w + 20; x += 42) ctx.lineTo(x, pathY(x) - 0.6);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(250,240,210,0.62)";
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-20, pathY(-20) - 1.6);
+  for (let x = 0; x <= w + 20; x += 42) ctx.lineTo(x, pathY(x) - 1.6);
+  ctx.stroke();
+  ctx.restore();
+  for (let i = 0; i < 34; i++) {
+    const px = range(rng, 0, w);
+    dab(
+      ctx,
+      px,
+      pathY(px) + range(rng, -2.6, 2.8),
+      range(rng, 1.1, 2.2),
+      pick(rng, ["#a39a84", "#c8bfa8", "#867e6c", "#e3dbc2"]),
+      range(rng, 0.55, 0.85),
+      2,
+      rng() * 3,
+      1.3,
+    );
+  }
+
+  // dune grass tufts and pampas plumes along the crest
+  for (let i = 0; i < 66; i++) {
     const x = range(rng, 0, w);
-    const y = crest(x) + range(rng, 10, 110);
-    bush(ctx, rng, x, y, range(rng, 13, 28), rng() < 0.45);
+    const y = crest(x) + range(rng, 2, 22);
+    const tuftCols = ["#d3e69c", "#c0d98d", "#e6f0b4", "#9dc986", "#b5cf84"];
+    for (let k = 0; k < 3; k++) {
+      blade(ctx, x + range(rng, -4, 4), y + range(rng, 0, 4), range(rng, 9, 19), range(rng, -6, 6), pick(rng, tuftCols), range(rng, 1.1, 1.8), 0.86);
+    }
   }
-  for (let i = 0; i < 9; i++) {
-    const x = range(rng, 60, w - 60);
-    const y = crest(x) + range(rng, 8, 40);
-    bentPine(ctx, rng, x, y, range(rng, 0.85, 1.25));
+  for (let i = 0; i < 16; i++) {
+    const x = range(rng, 30, w - 30);
+    pampas(ctx, rng, x, crest(x) + range(rng, 6, 26), range(rng, 0.9, 1.3));
   }
-  // boulders
-  for (let i = 0; i < 40; i++) {
+
+  // wind-bent pines and coastal shrubs with rich crowns
+  for (let i = 0; i < 12; i++) {
     const x = range(rng, 0, w);
-    const y = crest(x) + range(rng, 8, 80);
-    dab(ctx, x, y, range(rng, 4, 10), pick(rng, ["#cbc6b7", "#b6b1a3", "#e0dbcc"]), range(rng, 0.55, 0.85), 1, rng() * 3, 1.25);
-    dab(ctx, x + 3, y + 3, range(rng, 3, 7), "#6e7e85", range(rng, 0.28, 0.46), 1, 0, 1.1);
+    const y = crest(x) + range(rng, 12, 96);
+    bush(ctx, rng, x, y, range(rng, 13, 27), rng() < 0.45);
   }
-  // wildflower flecks
-  for (let i = 0; i < 80; i++) {
+  const pineXs = [w * 0.1, w * 0.22, w * 0.3, w * 0.5, w * 0.58, w * 0.68, w * 0.86, w * 0.94];
+  for (const px0 of pineXs) {
+    const px = px0 + range(rng, -18, 18);
+    const py = crest(px) + range(rng, 8, 26);
+    bentPine(ctx, rng, px, py, range(rng, 0.95, 1.45));
+  }
+
+  // mossy boulders scattered down the slope
+  for (let i = 0; i < 10; i++) {
+    const x = range(rng, 20, w - 20);
+    const y = crest(x) + range(rng, 10, 84);
+    boulder(ctx, rng, x, y, range(rng, 7, 13));
+  }
+
+  // coastal wildflower drifts: pink, cream and yellow clusters
+  for (let i = 0; i < 16; i++) {
     const x = range(rng, 0, w);
-    const y = crest(x) + range(rng, 6, 70);
-    dab(ctx, x, y, range(rng, 1.4, 2.6), pick(rng, ["#fffaf0", "#f9e9a0", "#f6c9b0", "#fff2b8"]), range(rng, 0.55, 0.85), 2, rng() * 3, 1.3);
+    const y = crest(x) + range(rng, 6, 64);
+    flowerCluster(ctx, rng, x, y, range(rng, 0.78, 1.05));
   }
+
+  // fence posts and rails tracing the path
+  fenceRun(ctx, rng, w * 0.04, w * 0.3, (x) => pathY(x) - 12, 40, 14, 0.86);
+  fenceRun(ctx, rng, w * 0.6, w * 0.92, (x) => pathY(x) + 8, 40, 14, 0.86);
+
+  // small coastguard boat shed with beached rowing boat beside the path
+  {
+    const sx = w * 0.42;
+    const sy = crest(sx) + 36;
+    // sandy yard
+    dab(ctx, sx + 2, sy + 1, 34, "rgba(232,218,184,0.55)", 0.5, 0, 0.06, 2.2);
+    // clapboard shed: lit left flank, cool right flank
+    ctx.fillStyle = "rgba(40,66,54,0.26)";
+    ctx.fillRect(sx - 13, sy - 1, 34, 4);
+    ctx.fillStyle = "#e9e0cc";
+    ctx.fillRect(sx - 16, sy - 19, 26, 19);
+    ctx.fillStyle = "rgba(92,104,108,0.3)";
+    ctx.fillRect(sx + 1, sy - 19, 9, 19);
+    ctx.fillStyle = "rgba(255,248,228,0.5)";
+    ctx.fillRect(sx - 16, sy - 19, 5, 19);
+    // horizontal clapboard lines
+    ctx.strokeStyle = "rgba(110,104,90,0.4)";
+    ctx.lineWidth = 0.7;
+    for (let k = 1; k <= 3; k++) {
+      ctx.beginPath();
+      ctx.moveTo(sx - 16, sy - 19 + k * 4.6);
+      ctx.lineTo(sx + 10, sy - 19 + k * 4.6);
+      ctx.stroke();
+    }
+    // slate roof with sunlit slope and eaves shadow
+    ctx.fillStyle = "#6d7f8a";
+    ctx.beginPath();
+    ctx.moveTo(sx - 20, sy - 19);
+    ctx.lineTo(sx - 9, sy - 28);
+    ctx.lineTo(sx + 5, sy - 28);
+    ctx.lineTo(sx + 14, sy - 19);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,240,210,0.42)";
+    ctx.beginPath();
+    ctx.moveTo(sx - 20, sy - 19);
+    ctx.lineTo(sx - 9, sy - 28);
+    ctx.lineTo(sx - 2, sy - 28);
+    ctx.lineTo(sx - 9, sy - 19);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(44,54,66,0.36)";
+    ctx.fillRect(sx - 16, sy - 17.6, 26, 2);
+    // chimney + smoke
+    ctx.fillStyle = "#b3a18c";
+    ctx.fillRect(sx + 3, sy - 33, 3.2, 7);
+    ctx.fillStyle = "#6d5c4c";
+    ctx.fillRect(sx + 2.4, sy - 33.6, 4.4, 1.4);
+    // open boat bay with dark interior and a boat prow peeking out
+    ctx.fillStyle = "#3d4b50";
+    ctx.fillRect(sx - 12, sy - 12, 11, 12);
+    ctx.fillStyle = "#b57b54";
+    ctx.beginPath();
+    ctx.moveTo(sx - 11.6, sy - 4.6);
+    ctx.quadraticCurveTo(sx - 6.4, sy - 1.2, sx - 1.4, sy - 5.4);
+    ctx.lineTo(sx - 1.4, sy - 2);
+    ctx.quadraticCurveTo(sx - 6.4, sy + 2.2, sx - 11.6, sy - 1.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#e7d6ae";
+    ctx.fillRect(sx - 11.2, sy - 4.2, 9.2, 1);
+    // lit window and a hanging life ring
+    ctx.fillStyle = "rgba(255,228,150,0.95)";
+    ctx.fillRect(sx + 1.4, sy - 12.6, 4.4, 4.4);
+    ctx.strokeStyle = "rgba(92,68,46,0.85)";
+    ctx.lineWidth = 0.7;
+    ctx.strokeRect(sx + 1.4, sy - 12.6, 4.4, 4.4);
+    ctx.strokeStyle = "#c55a48";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(sx + 7.6, sy - 5.2, 2.4, 0, Math.PI * 2);
+    ctx.stroke();
+    // smoke wisps rising from the chimney
+    for (let k = 0; k < 6; k++) {
+      dab(
+        ctx,
+        sx + 4.6 + k * 3.4 + range(rng, -1.2, 1.2),
+        sy - 36 - k * 5.8,
+        range(rng, 2.8, 5.4),
+        "rgba(248,246,238,0.55)",
+        0.5 - k * 0.06,
+        1,
+        range(rng, -0.3, 0.3),
+        1.5,
+      );
+    }
+    // leaning oars beside the door
+    curve(ctx, [[sx + 10.4, sy], [sx + 14.4, sy - 17]], "#8a6a4a", 1.5, 0.9);
+    curve(ctx, [[sx + 12.4, sy], [sx + 17.6, sy - 15]], "#a07c56", 1.3, 0.85);
+    ctx.fillStyle = "#d8c6a0";
+    ctx.beginPath();
+    ctx.ellipse(sx + 14.8, sy - 18.6, 1.8, 3.2, 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    // beached rowing boat on the sand
+    ctx.fillStyle = "rgba(40,66,54,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(sx - 24, sy + 2.2, 12, 3.4, 0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#4f7f86";
+    ctx.beginPath();
+    ctx.moveTo(sx - 36, sy - 2.4);
+    ctx.quadraticCurveTo(sx - 24, sy + 3.6, sx - 12, sy - 2.8);
+    ctx.quadraticCurveTo(sx - 13, sy - 1.2, sx - 14.4, sy - 0.4);
+    ctx.quadraticCurveTo(sx - 24, sy + 1.2, sx - 33.6, sy - 0.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#7fa8ab";
+    ctx.beginPath();
+    ctx.moveTo(sx - 35.4, sy - 2.4);
+    ctx.quadraticCurveTo(sx - 24, sy + 1.6, sx - 12.4, sy - 2.8);
+    ctx.quadraticCurveTo(sx - 24, sy - 0.8, sx - 35.4, sy - 2.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#e6d3a8";
+    ctx.fillRect(sx - 29, sy - 1.6, 10, 1.1);
+    ctx.fillRect(sx - 24.5, sy - 0.8, 1.4, 2.6);
+    // little flower patches by the wall
+    flowerCluster(ctx, rng, sx - 22, sy - 10, 0.62);
+    flowerCluster(ctx, rng, sx + 16, sy - 4, 0.55);
+  }
+
   const root = ctx.createLinearGradient(0, 310, 0, h);
   root.addColorStop(0, "rgba(36,78,58,0)");
   root.addColorStop(1, "rgba(30,68,52,0.5)");
