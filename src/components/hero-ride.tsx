@@ -17,14 +17,30 @@ import {
 } from "@/components/art/paint/hero";
 import { TRAIN_CHIMNEY, drawTrain, makeTrainSprite } from "@/components/art/paint/train";
 import {
+  FOOTHILL_H,
+  FOOTHILL_W,
+  FOOTHILL_Y,
+  MIST_H,
+  MIST_W,
+  MIST_Y,
+  PEAK_H,
+  PEAK_W,
+  PEAK_Y,
   CLOUD_H,
   CLOUD_W,
+  paintAlpineFoothills,
+  paintAlpineMist,
+  paintAlpinePeaks,
+  paintGhibliCirrus,
+  paintGhibliCloudBank,
+  paintGhibliCumulus,
+} from "@/components/art/paint/backdrop";
+import {
   FG_CHUNKS,
   FG_W,
   LAND_CHUNKS,
   WORLD_H,
   WORLD_W,
-  paintRideClouds,
   paintRideForegroundBase,
   paintRideForegroundChunk,
   paintRideLandBase,
@@ -124,6 +140,9 @@ export function HeroRide() {
     let camX = 0;
     let trainX = STATION_X;
     let hour = getLocalHour() ?? 12;
+    let drift = 0;
+    let lastDriftAt = 0;
+    let visible = true;
     const puffs: Puff[] = [];
     const sprite = makeTrainSprite(2);
     const moonSprite = (() => {
@@ -226,7 +245,12 @@ export function HeroRide() {
       return { c, g };
     };
     const skyL = mkLayer(HERO_W, HERO_H);
+    const cirrusL = mkLayer(CLOUD_W, CLOUD_H);
+    const bankL = mkLayer(CLOUD_W, CLOUD_H);
     const cloudL = mkLayer(CLOUD_W, CLOUD_H);
+    const peakL = mkLayer(PEAK_W, PEAK_H);
+    const mistL = mkLayer(MIST_W, MIST_H);
+    const footL = mkLayer(FOOTHILL_W, FOOTHILL_H);
     const landL = mkLayer(WORLD_W, WORLD_H);
     const fgL = mkLayer(FG_W, WORLD_H);
     const gradeL = mkLayer(HERO_W, HERO_H);
@@ -271,24 +295,21 @@ export function HeroRide() {
       ctx.drawImage(layer.c, sx * S, 0, HERO_W * S, HERO_H * S, 0, 0, HERO_W, HERO_H);
     };
 
-    const drawClouds = (cloudCam: number) => {
-      const off = ((cloudCam % CLOUD_W) + CLOUD_W) % CLOUD_W;
+    /** Transparent strip narrower than the frame: clamps to its last full view. */
+    const drawStrip = (layer: { c: HTMLCanvasElement }, w: number, h: number, y: number, logicalX: number) => {
+      const sx = clamp(logicalX, 0, Math.max(0, w - HERO_W));
+      ctx.drawImage(layer.c, sx * S, 0, HERO_W * S, h * S, 0, y, HERO_W, h);
+    };
+
+    /** Horizontally tiling cloud strip (cirrus, far bank, cumulus). */
+    const drawWrapped = (layer: { c: HTMLCanvasElement }, logicalX: number, y = 0, h = CLOUD_H) => {
+      const off = ((logicalX % CLOUD_W) + CLOUD_W) % CLOUD_W;
       let srcX = off;
       let destX = 0;
       let remaining = HERO_W;
       while (remaining > 0.5) {
         const seg = Math.min(CLOUD_W - srcX, remaining);
-        ctx.drawImage(
-          cloudL.c,
-          srcX * S,
-          0,
-          seg * S,
-          CLOUD_H * S,
-          destX,
-          0,
-          seg,
-          CLOUD_H,
-        );
+        ctx.drawImage(layer.c, srcX * S, 0, seg * S, h * S, destX, y, seg, h);
         destX += seg;
         remaining -= seg;
         srcX = 0;
@@ -320,7 +341,13 @@ export function HeroRide() {
 
       ctx.drawImage(skyL.c, 0, 0, HERO_W, HERO_H);
       drawCelestial(ctx, hour);
-      drawClouds(camX * 0.12);
+      // Ghibli backdrop: cirrus → far bank → towering cumulus → alpine peaks → mist → foothills
+      drawWrapped(cirrusL, camX * 0.02 + drift * 2.2);
+      drawWrapped(bankL, camX * 0.06 + drift * 1.0);
+      drawWrapped(cloudL, camX * 0.12 + drift * 2.6);
+      drawStrip(peakL, PEAK_W, PEAK_H, PEAK_Y, camX * 0.16);
+      drawStrip(mistL, MIST_W, MIST_H, MIST_Y, camX * 0.24 + drift * 1.2);
+      drawStrip(footL, FOOTHILL_W, FOOTHILL_H, FOOTHILL_Y, camX * 0.34);
       drawRegion(landL, camX);
 
       // train + contact shadow + steam (drawn on the land plane)
@@ -343,8 +370,21 @@ export function HeroRide() {
     const jobs: (() => void)[] = [
       () => {
         if (skyL.g) paintHeroSky(skyL.g, { sun: false });
-        if (cloudL.g) paintRideClouds(cloudL.g);
         if (gradeL.g) paintHeroGrade(gradeL.g, { sun: false });
+        if (cirrusL.g) paintGhibliCirrus(cirrusL.g);
+      },
+      () => {
+        if (bankL.g) paintGhibliCloudBank(bankL.g);
+      },
+      () => {
+        if (cloudL.g) paintGhibliCumulus(cloudL.g);
+      },
+      () => {
+        if (peakL.g) paintAlpinePeaks(peakL.g);
+      },
+      () => {
+        if (mistL.g) paintAlpineMist(mistL.g);
+        if (footL.g) paintAlpineFoothills(footL.g);
       },
       () => {
         if (landL.g) paintRideLandBase(landL.g, true);
@@ -453,6 +493,14 @@ export function HeroRide() {
     });
     ro.observe(wrap);
 
+    const io = new IntersectionObserver(
+      (entries) => {
+        visible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.01 },
+    );
+    io.observe(wrap);
+
     const spawnPuff = (tx: number) => {
       const ty = heroTrackY(tx) - 1.6;
       const a = (Math.atan2(heroTrackY(tx + 6) - heroTrackY(tx - 6), 12) * Math.PI) / 180;
@@ -485,6 +533,13 @@ export function HeroRide() {
       last = now;
       let changed = false;
       let moving = false;
+      if (!reduced && visible) {
+        drift += dt;
+        if (now - lastDriftAt > 66) {
+          lastDriftAt = now;
+          changed = true;
+        }
+      }
 
       if (arrival < ARRIVE_DUR) {
         arrival = Math.min(ARRIVE_DUR, arrival + dt);
@@ -563,6 +618,7 @@ export function HeroRide() {
       disposed = true;
       stopTime();
       ro.disconnect();
+      io.disconnect();
       gsap.ticker.remove(tick);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);

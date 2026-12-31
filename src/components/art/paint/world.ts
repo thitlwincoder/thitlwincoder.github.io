@@ -2,7 +2,6 @@ import { blade, curve, dab, mulberry, pick, range, smooth, type Ctx, type Rng } 
 import {
   HERO_W,
   heroTrackY,
-  paintCloud,
   paintFlower,
   paintGrassTuft,
   paintRock,
@@ -17,8 +16,6 @@ export const WORLD_H = 900;
 export const CAM_MAX = WORLD_W - HERO_W;
 /** Wider foreground layer (it travels 1.22× faster than the land). */
 export const FG_W = 9400;
-export const CLOUD_W = 2400;
-export const CLOUD_H = 620;
 
 export const LAND_CHUNKS: { x0: number; x1: number; seed: number }[] = [];
 for (let i = 0; i < 6; i++) {
@@ -66,23 +63,6 @@ function smoothPath(ctx: Ctx, pts: [number, number][]) {
 }
 
 const groundPts = groundPoints();
-
-/* ------------------------------------------------------------------ */
-/*  Clouds (move slowly with a separate parallax)                      */
-/* ------------------------------------------------------------------ */
-
-export function paintRideClouds(ctx: Ctx) {
-  ctx.clearRect(0, 0, CLOUD_W, CLOUD_H);
-  const defs: [number, number, number, number][] = [
-    [230, 470, 0.56, 21],
-    [620, 440, 0.44, 22],
-    [1010, 490, 0.68, 23],
-    [1400, 430, 0.48, 24],
-    [1790, 466, 0.56, 25],
-    [2180, 448, 0.4, 26],
-  ];
-  for (const [cx, cy, s, seed] of defs) paintCloud(ctx, cx, cy, s, seed);
-}
 
 /* ------------------------------------------------------------------ */
 /*  Conifer tree (for the winding-road hill)                           */
@@ -618,82 +598,6 @@ function paintPond(ctx: Ctx, cx: number, cy: number, rx: number, ry: number, rng
 export function paintRideLandBase(ctx: Ctx, withTrack = true) {
   ctx.clearRect(0, 0, WORLD_W, WORLD_H);
   const rng = mulberry(8111);
-
-  // far mountain ridges + horizon haze
-  ctx.save();
-  // far hazy ridge layer (matches the zone0 horizon painter)
-  const ridgeA = ctx.createLinearGradient(0, 450, 0, 660);
-  ridgeA.addColorStop(0, "rgba(157, 185, 216, 0.94)");
-  ridgeA.addColorStop(0.55, "rgba(157, 185, 216, 0.78)");
-  ridgeA.addColorStop(1, "rgba(196, 214, 208, 0.18)");
-  ctx.beginPath();
-  ctx.moveTo(-40, 560);
-  for (let x = -40; x <= WORLD_W + 40; x += 120) {
-    ctx.lineTo(x, 486 + Math.sin(x * 0.0016 + 0.7) * 22 + Math.sin(x * 0.0007) * 14);
-  }
-  ctx.lineTo(WORLD_W + 40, 680);
-  ctx.lineTo(-40, 680);
-  ctx.closePath();
-  ctx.fillStyle = ridgeA;
-  ctx.fill();
-  const ridgeB = ctx.createLinearGradient(0, 490, 0, 690);
-  ridgeB.addColorStop(0, "rgba(136, 171, 196, 0.95)");
-  ridgeB.addColorStop(0.6, "rgba(136, 171, 196, 0.72)");
-  ridgeB.addColorStop(1, "rgba(186, 208, 194, 0.18)");
-  ctx.beginPath();
-  ctx.moveTo(-40, 600);
-  for (let x = -40; x <= WORLD_W + 40; x += 100) {
-    ctx.lineTo(x, 524 + Math.sin(x * 0.0021 + 2) * 18 + Math.sin(x * 0.0009 + 0.4) * 10);
-  }
-  ctx.lineTo(WORLD_W + 40, 700);
-  ctx.lineTo(-40, 700);
-  ctx.closePath();
-  ctx.fillStyle = ridgeB;
-  ctx.fill();
-  // soft dapple patches in the far hills
-  for (let i = 0; i < 260; i++) {
-    const x = range(rng, -40, WORLD_W + 40);
-    const y = range(rng, 470, 620);
-    dab(ctx, x, y, range(rng, 30, 90), pick(rng, ["#8eaaca", "#a8c0d9", "#c0d2e3", "#7f9fc1"]), range(rng, 0.05, 0.13), 1, 0, range(rng, 2.4, 4));
-  }
-  // distant forest line along the horizon of the fields (softer, matching zone0)
-  for (let x = -20; x < WORLD_W + 40; x += 16) {
-    const baseY = 566 + Math.sin(x * 0.013) * 8 + Math.sin(x * 0.041 + 1.2) * 4;
-    const forestCols = ["#5d8f86", "#52857c", "#4a7d70", "#61958a"];
-    dab(ctx, x, baseY + range(rng, -8, 8), range(rng, 16, 32), pick(rng, forestCols), 0.86, 1, rng() * 6, 1.5);
-    dab(ctx, x + range(rng, -20, 20), baseY + 22, range(rng, 20, 34), pick(rng, forestCols), 0.88, 1, rng() * 6, 1.6);
-  }
-  for (let i = 0; i < 90; i++) {
-    dab(ctx, range(rng, 0, WORLD_W), range(rng, 560, 600), range(rng, 50, 110), "#f6edd6", range(rng, 0.04, 0.1), 1, 0, 3.2);
-  }
-  // third near ridge: soft blue-green rolling hills with tree clumps
-  const ridgeC = ctx.createLinearGradient(0, 560, 0, 690);
-  ridgeC.addColorStop(0, "rgba(126, 168, 144, 0.94)");
-  ridgeC.addColorStop(0.55, "rgba(118, 162, 142, 0.86)");
-  ridgeC.addColorStop(1, "rgba(128, 172, 144, 0.32)");
-  ctx.beginPath();
-  ctx.moveTo(-40, 620);
-  for (let x = -40; x <= WORLD_W + 40; x += 80) {
-    const y = 584 + Math.sin(x * 0.0027 + 1.5) * 17 + Math.sin(x * 0.0011 + 0.3) * 8;
-    ctx.lineTo(x, y);
-  }
-  ctx.lineTo(WORLD_W + 40, 700);
-  ctx.lineTo(-40, 700);
-  ctx.closePath();
-  ctx.fillStyle = ridgeC;
-  ctx.fill();
-  for (let x = -20; x < WORLD_W + 40; x += 27) {
-    const y = 590 + Math.sin(x * 0.0027 + 1.5) * 17 + Math.sin(x * 0.0011 + 0.3) * 8;
-    dab(ctx, x + range(rng, -8, 8), y + range(rng, -3, 12), range(rng, 12, 24), pick(rng, ["#5c8f7e", "#699c85", "#4f8272", "#7aaa8f"]), 0.85, 1, rng() * 6, 1.45);
-  }
-  // hazy band blending ridges into the fields
-  const haze = ctx.createLinearGradient(0, 560, 0, 680);
-  haze.addColorStop(0, "rgba(240, 240, 218, 0)");
-  haze.addColorStop(0.55, "rgba(240, 238, 214, 0.32)");
-  haze.addColorStop(1, "rgba(230, 236, 214, 0.62)");
-  ctx.fillStyle = haze;
-  ctx.fillRect(0, 560, WORLD_W, 120);
-  ctx.restore();
 
   // rolling field ground
   ctx.save();

@@ -2,7 +2,6 @@ import {
   blade,
   curve,
   dab,
-  fillPath,
   mulberry,
   pick,
   range,
@@ -103,34 +102,41 @@ function smoothPath(ctx: Ctx, pts: Pt[]) {
 /* ------------------------------------------------------------------ */
 
 export function paintHeroSky(ctx: Ctx, opts?: { sun?: boolean }) {
-  const rng = mulberry(20260707);
   const g = ctx.createLinearGradient(0, 0, 0, HERO_H);
-  g.addColorStop(0, "#2a6cb3");
-  g.addColorStop(0.14, "#3b83c7");
-  g.addColorStop(0.34, "#6faddc");
-  g.addColorStop(0.54, "#a9d0e4");
-  g.addColorStop(0.7, "#d9e9e3");
-  g.addColorStop(0.84, "#f4ead0");
-  g.addColorStop(1, "#f6dfb8");
+  g.addColorStop(0, "#1a5fb4");
+  g.addColorStop(0.16, "#2f7fcb");
+  g.addColorStop(0.36, "#57a3dc");
+  g.addColorStop(0.54, "#8cc4e5");
+  g.addColorStop(0.68, "#c6e1e8");
+  g.addColorStop(0.8, "#eaf0dc");
+  g.addColorStop(0.92, "#f6efd7");
+  g.addColorStop(1, "#f8e6c2");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, HERO_W, HERO_H);
 
-  const blues = ["#2f72b8", "#3c84c8", "#5b9cd4", "#7fb5dc", "#a7cde2", "#cfe1e6", "#efe7cc"];
-  for (let i = 0; i < 240; i++) {
-    const y = range(rng, 0, 560);
-    const band = Math.floor((y / 560) * (blues.length - 1));
+  const rng = mulberry(20260731);
+  const blues = ["#1c63b7", "#2f7fcb", "#4b97d6", "#6fb0e0", "#93c6e6", "#c1dfea", "#e5eee0", "#f4ecd4"];
+  for (let i = 0; i < 150; i++) {
+    const y = range(rng, 0, 640);
+    const band = Math.min(blues.length - 2, Math.floor((y / 640) * (blues.length - 1)));
     dab(
       ctx,
-      range(rng, -40, HERO_W + 40),
+      range(rng, -80, HERO_W + 80),
       y,
-      range(rng, 40, 130),
-      pick(rng, [blues[band], blues[Math.min(blues.length - 1, band + 1)]]),
-      range(rng, 0.04, 0.11),
-      1,
+      range(rng, 50, 150),
+      pick(rng, [blues[band], blues[band + 1]]),
+      range(rng, 0.04, 0.1),
       0,
-      range(rng, 2.2, 3.8),
+      0,
+      range(rng, 2.6, 5.2),
     );
   }
+  const haze = ctx.createLinearGradient(0, 380, 0, 660);
+  haze.addColorStop(0, "rgba(240,244,224,0)");
+  haze.addColorStop(0.6, "rgba(240,244,224,0.28)");
+  haze.addColorStop(1, "rgba(248,238,208,0.5)");
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, 380, HERO_W, 300);
 
   if (opts?.sun !== false) {
     const glow = ctx.createRadialGradient(SUN.x, SUN.y, 0, SUN.x, SUN.y, 470);
@@ -260,73 +266,6 @@ export function paintHeroClouds(ctx: Ctx) {
 /* ------------------------------------------------------------------ */
 /*  Layer 3 — Horizon, hills, station, track, tree, foreground        */
 /* ------------------------------------------------------------------ */
-
-function paintHorizon(ctx: Ctx, rng: Rng) {
-  fillPath(
-    ctx,
-    () =>
-      smoothPath(ctx, [
-        [-30, 520],
-        [120, 474],
-        [260, 498],
-        [420, 452],
-        [560, 486],
-        [720, 466],
-        [880, 492],
-        [1060, 456],
-        [1220, 480],
-        [1390, 450],
-        [1630, 486],
-      ]),
-    "#9db9d8",
-  );
-  fillPath(
-    ctx,
-    () =>
-      smoothPath(ctx, [
-        [-30, 556],
-        [110, 512],
-        [260, 530],
-        [420, 498],
-        [590, 526],
-        [770, 506],
-        [940, 532],
-        [1120, 504],
-        [1300, 522],
-        [1480, 502],
-        [1630, 520],
-      ]),
-    "#88abc4",
-  );
-  for (let i = 0; i < 90; i++) {
-    dab(
-      ctx,
-      range(rng, -20, HERO_W + 20),
-      range(rng, 462, 560),
-      range(rng, 30, 90),
-      pick(rng, ["#8eaaca", "#a8c0d9", "#c0d2e3", "#7f9fc1"]),
-      range(rng, 0.06, 0.16),
-      1,
-      0,
-      range(rng, 2.4, 4),
-    );
-  }
-  const bottomFade = ctx.createLinearGradient(0, 470, 0, 600);
-  bottomFade.addColorStop(0, "rgba(130,168,196,0)");
-  bottomFade.addColorStop(1, "rgba(130,168,196,0.75)");
-  ctx.fillStyle = bottomFade;
-  ctx.fillRect(0, 470, HERO_W, 150);
-
-  const forestCols = ["#5d8f86", "#52857c", "#4a7d70", "#61958a"];
-  for (let x = -20; x < HERO_W + 30; x += 16) {
-    const baseY = 566 + Math.sin(x * 0.013) * 8 + Math.sin(x * 0.041 + 1.2) * 4;
-    dab(ctx, x, baseY + range(rng, -8, 8), range(rng, 16, 32), pick(rng, forestCols), 0.92, 1, rng() * 6, 1.5);
-    dab(ctx, x + range(rng, -20, 20), baseY + 22, range(rng, 20, 34), pick(rng, forestCols), 0.95, 1, rng() * 6, 1.6);
-  }
-  for (let i = 0; i < 60; i++) {
-    dab(ctx, range(rng, 0, HERO_W), range(rng, 560, 600), range(rng, 50, 110), "#f6edd6", range(rng, 0.04, 0.1), 1, 0, 3.2);
-  }
-}
 
 const HILL_A: Pt[] = [
   [-40, 632],
@@ -2836,7 +2775,6 @@ export function paintHeroLand(ctx: Ctx, opts?: { foreground?: boolean }) {
   const rng = mulberry(7151);
   ctx.clearRect(0, 0, HERO_W, HERO_H);
 
-  paintHorizon(ctx, rng);
   paintHills(ctx, rng);
 
   // small trees along the railway: a far grove on the left hill, a few nearer the line
