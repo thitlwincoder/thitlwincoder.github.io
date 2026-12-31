@@ -267,6 +267,15 @@ export function HeroRide() {
         const zg = z.getContext("2d");
         if (zg) {
           paintHeroLand(zg, { foreground: false });
+          // feather the right edge so zone0 blends into the extended world
+          zg.globalCompositeOperation = "destination-in";
+          const mask = zg.createLinearGradient(1340, 0, HERO_W, 0);
+          mask.addColorStop(0, "rgba(0,0,0,1)");
+          mask.addColorStop(0.55, "rgba(0,0,0,0.82)");
+          mask.addColorStop(1, "rgba(0,0,0,0)");
+          zg.fillStyle = mask;
+          zg.fillRect(0, 0, HERO_W, HERO_H);
+          zg.globalCompositeOperation = "source-over";
           landL.g.drawImage(z, 0, 0, HERO_W, HERO_H);
         }
       },
@@ -284,6 +293,14 @@ export function HeroRide() {
         const zg = z.getContext("2d");
         if (zg) {
           paintHeroForegroundLayer(zg);
+          zg.globalCompositeOperation = "destination-in";
+          const mask = zg.createLinearGradient(1250, 0, HERO_W, 0);
+          mask.addColorStop(0, "rgba(0,0,0,1)");
+          mask.addColorStop(0.5, "rgba(0,0,0,0.8)");
+          mask.addColorStop(1, "rgba(0,0,0,0)");
+          zg.fillStyle = mask;
+          zg.fillRect(0, 0, HERO_W, HERO_H);
+          zg.globalCompositeOperation = "source-over";
           fgL.g.drawImage(z, 0, 0, HERO_W, HERO_H);
         }
       },

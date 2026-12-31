@@ -22,20 +22,20 @@ export const CLOUD_H = 620;
 
 export const LAND_CHUNKS: { x0: number; x1: number; seed: number }[] = [];
 for (let i = 0; i < 6; i++) {
-  const x0 = 1400 + i * 1034;
-  LAND_CHUNKS.push({ x0, x1: Math.min(WORLD_W, x0 + 1034), seed: 3101 + i * 37 });
+  const x0 = 1000 + i * 1100;
+  LAND_CHUNKS.push({ x0, x1: Math.min(WORLD_W, x0 + 1100), seed: 3101 + i * 37 });
 }
 export const FG_CHUNKS: { x0: number; x1: number; seed: number }[] = [];
 for (let i = 0; i < 8; i++) {
-  const x0 = 1400 + i * 1000;
-  FG_CHUNKS.push({ x0, x1: Math.min(FG_W, x0 + 1000), seed: 5207 + i * 53 });
+  const x0 = 900 + i * 1062.5;
+  FG_CHUNKS.push({ x0, x1: Math.min(FG_W, x0 + 1062.5), seed: 5207 + i * 53 });
 }
 
 const fgCrestY = (x: number) => 764 + Math.sin(x * 0.0016 + 0.4) * 15 + Math.sin(x * 0.0007 + 2.1) * 12;
 
 function groundPoints(): [number, number][] {
   const pts: [number, number][] = [];
-  for (let x = 1360; x <= WORLD_W + 80; x += 110) {
+  for (let x = -120; x <= WORLD_W + 80; x += 110) {
     const loft = smooth(3980, 4700, x) * (1 - smooth(5250, 5750, x));
     const y = 654 + Math.sin(x * 0.0023) * 24 + Math.sin(x * 0.0009 + 1.4) * 12 - loft * 58;
     pts.push([x, y]);
@@ -508,37 +508,57 @@ export function paintRideLandBase(ctx: Ctx, withTrack = true) {
 
   // far mountain ridges + horizon haze
   ctx.save();
+  // far hazy ridge layer (matches the zone0 horizon painter)
+  const ridgeA = ctx.createLinearGradient(0, 450, 0, 660);
+  ridgeA.addColorStop(0, "rgba(157, 185, 216, 0.94)");
+  ridgeA.addColorStop(0.55, "rgba(157, 185, 216, 0.78)");
+  ridgeA.addColorStop(1, "rgba(196, 214, 208, 0.18)");
   ctx.beginPath();
-  ctx.moveTo(1300, 560);
-  for (let x = 1300; x <= WORLD_W + 40; x += 120) {
+  ctx.moveTo(-40, 560);
+  for (let x = -40; x <= WORLD_W + 40; x += 120) {
     ctx.lineTo(x, 486 + Math.sin(x * 0.0016 + 0.7) * 22 + Math.sin(x * 0.0007) * 14);
   }
   ctx.lineTo(WORLD_W + 40, 680);
-  ctx.lineTo(1300, 680);
+  ctx.lineTo(-40, 680);
   ctx.closePath();
-  ctx.fillStyle = "rgba(157, 185, 216, 0.92)";
+  ctx.fillStyle = ridgeA;
   ctx.fill();
+  const ridgeB = ctx.createLinearGradient(0, 490, 0, 690);
+  ridgeB.addColorStop(0, "rgba(136, 171, 196, 0.95)");
+  ridgeB.addColorStop(0.6, "rgba(136, 171, 196, 0.72)");
+  ridgeB.addColorStop(1, "rgba(186, 208, 194, 0.18)");
   ctx.beginPath();
-  ctx.moveTo(1300, 600);
-  for (let x = 1300; x <= WORLD_W + 40; x += 100) {
+  ctx.moveTo(-40, 600);
+  for (let x = -40; x <= WORLD_W + 40; x += 100) {
     ctx.lineTo(x, 524 + Math.sin(x * 0.0021 + 2) * 18 + Math.sin(x * 0.0009 + 0.4) * 10);
   }
   ctx.lineTo(WORLD_W + 40, 700);
-  ctx.lineTo(1300, 700);
+  ctx.lineTo(-40, 700);
   ctx.closePath();
-  ctx.fillStyle = "rgba(136, 171, 196, 0.95)";
+  ctx.fillStyle = ridgeB;
   ctx.fill();
-  // distant forest line along the horizon of the fields
-  for (let x = 1360; x < WORLD_W + 40; x += 14) {
-    const baseY = 566 + Math.sin(x * 0.013) * 7 + Math.sin(x * 0.041 + 1.2) * 4;
-    dab(ctx, x, baseY, range(rng, 14, 28), pick(rng, ["#5d8f86", "#52857c", "#4a7d70", "#61958a"]), 0.9, 1, rng() * 6, 1.5);
+  // soft dapple patches in the far hills
+  for (let i = 0; i < 260; i++) {
+    const x = range(rng, -40, WORLD_W + 40);
+    const y = range(rng, 470, 620);
+    dab(ctx, x, y, range(rng, 30, 90), pick(rng, ["#8eaaca", "#a8c0d9", "#c0d2e3", "#7f9fc1"]), range(rng, 0.05, 0.13), 1, 0, range(rng, 2.4, 4));
+  }
+  // distant forest line along the horizon of the fields (softer, matching zone0)
+  for (let x = -20; x < WORLD_W + 40; x += 16) {
+    const baseY = 566 + Math.sin(x * 0.013) * 8 + Math.sin(x * 0.041 + 1.2) * 4;
+    const forestCols = ["#5d8f86", "#52857c", "#4a7d70", "#61958a"];
+    dab(ctx, x, baseY + range(rng, -8, 8), range(rng, 16, 32), pick(rng, forestCols), 0.86, 1, rng() * 6, 1.5);
+    dab(ctx, x + range(rng, -20, 20), baseY + 22, range(rng, 20, 34), pick(rng, forestCols), 0.88, 1, rng() * 6, 1.6);
+  }
+  for (let i = 0; i < 90; i++) {
+    dab(ctx, range(rng, 0, WORLD_W), range(rng, 560, 600), range(rng, 50, 110), "#f6edd6", range(rng, 0.04, 0.1), 1, 0, 3.2);
   }
   // hazy band behind the fields
   const haze = ctx.createLinearGradient(0, 540, 0, 660);
   haze.addColorStop(0, "rgba(230, 238, 228, 0)");
   haze.addColorStop(1, "rgba(222, 234, 214, 0.55)");
   ctx.fillStyle = haze;
-  ctx.fillRect(1300, 540, WORLD_W - 1300, 120);
+  ctx.fillRect(0, 540, WORLD_W, 120);
   ctx.restore();
 
   // rolling field ground
@@ -546,12 +566,13 @@ export function paintRideLandBase(ctx: Ctx, withTrack = true) {
   ctx.beginPath();
   smoothPath(ctx, groundPts);
   ctx.lineTo(WORLD_W + 80, 950);
-  ctx.lineTo(1360, 950);
+  ctx.lineTo(-120, 950);
   ctx.closePath();
   const gg = ctx.createLinearGradient(0, 560, 0, 900);
-  gg.addColorStop(0, "#a9cf8a");
-  gg.addColorStop(0.35, "#7fb273");
-  gg.addColorStop(0.72, "#5a9666");
+  gg.addColorStop(0, "#b4d49b");
+  gg.addColorStop(0.28, "#8fbe82");
+  gg.addColorStop(0.55, "#71a873");
+  gg.addColorStop(0.8, "#528d68");
   gg.addColorStop(1, "#3d7b5a");
   ctx.fillStyle = gg;
   ctx.fill();
@@ -728,7 +749,7 @@ export function paintRideLandBase(ctx: Ctx, withTrack = true) {
 
   if (withTrack) {
     paintWorldPoles(ctx);
-    paintWorldTrack(ctx, rng, 1500, WORLD_W);
+    paintWorldTrack(ctx, rng, 0, WORLD_W);
   }
 
   // light wash towards the bottom of the land (behind the foreground layer)
@@ -736,7 +757,7 @@ export function paintRideLandBase(ctx: Ctx, withTrack = true) {
   bottom.addColorStop(0, "rgba(30, 70, 60, 0)");
   bottom.addColorStop(1, "rgba(24, 60, 56, 0.55)");
   ctx.fillStyle = bottom;
-  ctx.fillRect(1400, 760, WORLD_W - 1400, 140);
+  ctx.fillRect(0, 760, WORLD_W, 140);
 }
 
 /** Fine grass, verge tufts and wildflowers for one x-chunk of the world land. */
@@ -747,7 +768,7 @@ export function paintRideLandChunk(ctx: Ctx, index: number) {
   const { x0, x1 } = chunk;
 
   // field grass texture on the rolling ground
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 1500; i++) {
     const x = range(rng, x0, x1);
     const gy = groundYAt(groundPts, x);
     const tx = heroTrackY(x);
@@ -811,12 +832,12 @@ export function paintRideForegroundBase(ctx: Ctx) {
   ctx.clearRect(0, 0, FG_W, WORLD_H);
   const rng = mulberry(6401);
   const pts: [number, number][] = [];
-  for (let x = 1300; x <= FG_W + 60; x += 90) pts.push([x, fgCrestY(x)]);
+  for (let x = -120; x <= FG_W + 60; x += 90) pts.push([x, fgCrestY(x)]);
   ctx.save();
   ctx.beginPath();
   smoothPath(ctx, pts);
   ctx.lineTo(FG_W + 60, 950);
-  ctx.lineTo(1300, 950);
+  ctx.lineTo(-120, 950);
   ctx.closePath();
   const g = ctx.createLinearGradient(0, 730, 0, 920);
   g.addColorStop(0, "#9eca73");
@@ -829,7 +850,7 @@ export function paintRideForegroundBase(ctx: Ctx) {
   ctx.restore();
 
   // crest sunlit strokes across the world
-  for (let x = 1320; x < FG_W + 20; x += 4.6) {
+  for (let x = -60; x < FG_W + 20; x += 4.6) {
     const top = fgCrestY(x);
     blade(ctx, x, top + range(rng, 2, 14), range(rng, 5, 11), range(rng, 0.4, 4.2), pick(rng, ["#e3f0a4", "#d3e78d", "#c2dd7f", "#eaf3b4", "#b6d678"]), range(rng, 1.2, 2.0), range(rng, 0.55, 0.85));
     if (rng() < 0.4) blade(ctx, x, top + range(rng, 14, 30), range(rng, 7, 14), range(rng, 1, 5), pick(rng, ["#6aa865", "#4f9169", "#7fb26c", "#5b9966"]), range(rng, 1.3, 2.2), range(rng, 0.45, 0.72));
@@ -848,7 +869,7 @@ export function paintRideForegroundChunk(ctx: Ctx, index: number) {
   const nearGreens = ["#26646a", "#2c6f6e", "#34786f", "#3d7f6e", "#4c8d70", "#5d9c70"];
 
   // combed grass strokes
-  for (let i = 0; i < 330; i++) {
+  for (let i = 0; i < 520; i++) {
     const x = range(rng, x0, x1);
     const top = fgCrestY(x);
     const y = top + 2 + rng() * (930 - top);
