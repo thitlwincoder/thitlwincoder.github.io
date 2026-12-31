@@ -71,8 +71,8 @@ export function AmbientLife() {
       r: rand(0.8, 2.2),
       phase: rand(0, TAU),
     }));
-    const leaves: Leaf[] = Array.from({ length: 7 }, () => ({
-      x: rand(0, W),
+    const leaves: Leaf[] = Array.from({ length: 28 }, () => ({
+      x: rand(-40, 9200),
       y: rand(80, 820),
       vx: rand(20, 42),
       vy: rand(8, 24),
@@ -280,13 +280,15 @@ export function AmbientLife() {
           l.x += l.vx * dt;
           l.y += l.vy * dt + Math.sin(t * 1.7 + l.phase) * 16 * dt;
           l.rot += l.vr * dt;
-          if (l.x > W + 40 || l.y > 920) {
-            l.x = rand(-40, W * 0.6);
+          if (l.x > 9240 || l.y > 920) {
+            l.x = rand(-40, 3200);
             l.y = rand(60, 260);
           }
+          const sx = l.x - camX * 1.22;
+          if (sx < -70 || sx > W + 70) continue;
           const flip = Math.max(0.22, Math.abs(Math.cos(t * l.flip + l.phase)));
           ctx.save();
-          ctx.translate(l.x, l.y);
+          ctx.translate(sx, l.y);
           ctx.rotate(l.rot);
           ctx.scale(flip, 1);
           ctx.fillStyle = l.color;
