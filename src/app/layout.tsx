@@ -3,7 +3,6 @@ import { Literata, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 import { Footer } from "@/components/footer";
 import { Grain } from "@/components/grain";
-import { Nav, SkipLink } from "@/components/nav";
 import { site } from "@/content/site";
 
 const literata = Literata({
@@ -71,8 +70,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body>
         <div id="top" />
-        <SkipLink />
-        <Nav />
         {children}
         <Footer />
         <Grain />

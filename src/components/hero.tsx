@@ -27,7 +27,7 @@ export function Hero() {
       intro
         .to("[data-hero-eyebrow]", { autoAlpha: 1, y: 0, duration: 0.7, delay: 0.1 })
         .to("[data-hero-line]", { y: 0, duration: 1.1, stagger: 0.1, ease: "expo.out" }, "-=0.35")
-        .to("[data-hero-cta]", { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.08 }, "-=0.62");
+        .to("[data-hero-hint]", { autoAlpha: 1, y: 0, duration: 0.6 }, "-=0.62");
 
       /* ---------- Pointer parallax (three depth layers) ---------- */
       type Quick = ReturnType<typeof gsap.quickTo>;
@@ -58,20 +58,50 @@ export function Hero() {
       };
       window.addEventListener("pointermove", pointerHandler, { passive: true });
 
-      /* ---------- Scroll pull-back on the whole scene ---------- */
+      /* ---------- 2D multiplane scroll parallax ---------- */
+      const track = root.querySelector<HTMLElement>(".hero-track");
       const scene = root.querySelector<HTMLElement>(".hero-scene");
-      if (scene) {
-        gsap.to(scene, {
-          yPercent: -6,
-          scale: 1.075,
-          ease: "none",
+      const copy = root.querySelector<HTMLElement>("[data-hero-copy]");
+      if (track) {
+        const tl = gsap.timeline({
           scrollTrigger: {
-            trigger: root,
+            trigger: track,
             start: "top top",
-            end: "bottom top",
+            end: "bottom bottom",
             scrub: 0.6,
           },
         });
+        // far layers move less, near layers move fastest (all rising with scroll)
+        tl.fromTo(
+          '[data-hero-parallax="sky"]',
+          { yPercent: 0, scale: 1.01 },
+          { yPercent: 1.2, scale: 1.03, ease: "none" },
+          0,
+        )
+          .fromTo(
+            '[data-hero-parallax="clouds"]',
+            { yPercent: 0, xPercent: 0, scale: 1.02 },
+            { yPercent: -6, xPercent: -1.2, scale: 1.05, ease: "none" },
+            0,
+          )
+          .fromTo(
+            '[data-hero-parallax="land"]',
+            { yPercent: 0, xPercent: 0, scale: 1.04 },
+            { yPercent: -4, xPercent: -0.8, scale: 1.09, ease: "none" },
+            0,
+          )
+          .fromTo(
+            '[data-hero-parallax="fg"]',
+            { yPercent: 0, xPercent: 0, scale: 1.06 },
+            { yPercent: -9, xPercent: -2, scale: 1.15, ease: "none" },
+            0,
+          );
+        if (scene) {
+          tl.fromTo(scene, { yPercent: 0, scale: 1.045 }, { yPercent: -1, scale: 1.065, ease: "none" }, 0);
+        }
+        if (copy) {
+          tl.fromTo(copy, { yPercent: 0, autoAlpha: 1 }, { yPercent: -12, autoAlpha: 0, ease: "none" }, 0);
+        }
       }
 
       /* ---------- Crows: physics-based flight (thrust, lift, glide sink, banking) ---------- */
@@ -594,47 +624,40 @@ export function Hero() {
   }, []);
 
   return (
-    <section ref={sectionRef} className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden">
+    <section ref={sectionRef} className="relative isolate">
       {/* Without JavaScript the GSAP entrance never runs — show the copy as-is. */}
       <noscript>
         <style>{`.hero-line{transform:none!important}.hero-fade{opacity:1!important;transform:none!important}`}</style>
       </noscript>
 
-      <HeroArt />
+      <div className="hero-track">
+        <div className="hero-stage">
+          <HeroArt />
 
-      <div className="shell relative pb-28 pt-28 text-[#f4f7f4] sm:pb-32">
-        <p
-          data-hero-eyebrow
-          className="hero-fade text-sm font-medium tracking-wide text-[#f4f7f4] [text-shadow:0_2px_22px_rgba(8,20,15,0.55),0_1px_3px_rgba(8,20,15,0.45)]"
-        >
-          {copy.hero.eyebrow}
-        </p>
-
-        <h1 className="hero-title mt-4 text-[#f4f7f4] [text-shadow:0_2px_24px_rgba(8,20,15,0.55),0_1px_3px_rgba(8,20,15,0.45)]">
-          {copy.hero.headline.map((line) => (
-            <span key={line.text} className="rise-mask">
-              <span data-hero-line className="hero-line">
-                {line.text}
-              </span>
-            </span>
-          ))}
-        </h1>
-
-        <div className="mt-7 flex flex-wrap items-center gap-3">
-          <a
-            data-hero-cta
-            href="#work"
-            className="hero-fade inline-flex items-center bg-[#f4f7f4] px-5 py-2.5 text-sm font-semibold text-ink transition-colors duration-300 hover:bg-sun"
-          >
-            {copy.hero.ctaWork}
-          </a>
-          <a
-            data-hero-cta
-            href="#contact"
-            className="hero-fade inline-flex items-center border border-[#f4f7f4]/55 px-5 py-2.5 text-sm font-medium text-[#f4f7f4] [text-shadow:0_1px_12px_rgba(8,20,15,0.5)] transition-colors duration-300 hover:border-[#f4f7f4] hover:bg-[#f4f7f4]/10"
-          >
-            {copy.hero.ctaContact}
-          </a>
+          <div data-hero-copy className="shell relative z-10 pb-28 pt-28 text-[#f4f7f4] sm:pb-32">
+            <p
+              data-hero-eyebrow
+              className="hero-fade text-sm font-medium tracking-wide text-[#f4f7f4] [text-shadow:0_2px_22px_rgba(8,20,15,0.55),0_1px_3px_rgba(8,20,15,0.45)]"
+            >
+              {copy.hero.eyebrow}
+            </p>
+            <h1 className="hero-title mt-4 text-[#f4f7f4] [text-shadow:0_2px_24px_rgba(8,20,15,0.55),0_1px_3px_rgba(8,20,15,0.45)]">
+              {copy.hero.headline.map((line) => (
+                <span key={line.text} className="rise-mask">
+                  <span data-hero-line className="hero-line">
+                    {line.text}
+                  </span>
+                </span>
+              ))}
+            </h1>
+            <p
+              data-hero-hint
+              className="hero-fade mt-8 inline-flex items-center gap-3 text-xs font-medium uppercase tracking-[0.24em] text-[#f4f7f4]/90 [text-shadow:0_1px_12px_rgba(8,20,15,0.6)]"
+            >
+              {copy.hero.scroll}
+              <span className="hero-scroll-line" aria-hidden />
+            </p>
+          </div>
         </div>
       </div>
     </section>

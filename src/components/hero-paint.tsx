@@ -10,6 +10,7 @@ import {
   STATION_DX,
   heroTrackAt,
   paintHeroClouds,
+  paintHeroForegroundLayer,
   paintHeroGrade,
   paintHeroLand,
   paintHeroSky,
@@ -109,6 +110,7 @@ export function HeroPaint() {
   const cloudsRef = useRef<HTMLCanvasElement>(null);
   const landRef = useRef<HTMLCanvasElement>(null);
   const gradeRef = useRef<HTMLCanvasElement>(null);
+  const fgRef = useRef<HTMLCanvasElement>(null);
   const motionRef = useRef<HTMLCanvasElement>(null);
   const [painted, setPainted] = useState(false);
 
@@ -119,8 +121,9 @@ export function HeroPaint() {
     const clouds = cloudsRef.current;
     const land = landRef.current;
     const grade = gradeRef.current;
+    const fg = fgRef.current;
     const motion = motionRef.current;
-    if (!layer || !stage || !sky || !clouds || !land || !grade || !motion) return;
+    if (!layer || !stage || !sky || !clouds || !land || !grade || !fg || !motion) return;
     let disposed = false;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -161,7 +164,8 @@ export function HeroPaint() {
 
         paintHeroSky(prep(sky, HERO_H));
         paintHeroClouds(prep(clouds, CLOUD_H));
-        paintHeroLand(prep(land, HERO_H));
+        paintHeroLand(prep(land, HERO_H), { foreground: false });
+        paintHeroForegroundLayer(prep(fg, HERO_H));
         paintHeroGrade(prep(grade, HERO_H));
 
         motion.width = Math.round(HERO_W * PIXEL_SCALE);
@@ -317,21 +321,30 @@ export function HeroPaint() {
         className="absolute"
         style={{ width: HERO_W, height: HERO_H, left: 0, top: 0 }}
       >
-        <canvas ref={skyRef} className="absolute inset-0 block h-full w-full" />
-        <canvas
-          ref={cloudsRef}
-          className="absolute left-0 top-0 block w-full"
+        <div data-hero-parallax="sky" className="absolute inset-0">
+          <canvas ref={skyRef} className="absolute inset-0 block h-full w-full" />
+        </div>
+        <div
+          data-hero-parallax="clouds"
+          className="absolute left-0 top-0 w-full"
           style={{ height: `${(CLOUD_H / HERO_H) * 100}%` }}
-        />
-        <canvas ref={landRef} className="absolute inset-0 block h-full w-full" />
-        <canvas
-          ref={motionRef}
-          className="absolute left-0 block w-full"
-          style={{
-            top: `${(MOTION_TOP / HERO_H) * 100}%`,
-            height: `${(MOTION_H / HERO_H) * 100}%`,
-          }}
-        />
+        >
+          <canvas ref={cloudsRef} className="block h-full w-full" />
+        </div>
+        <div data-hero-parallax="land" className="absolute inset-0">
+          <canvas ref={landRef} className="absolute inset-0 block h-full w-full" />
+          <canvas
+            ref={motionRef}
+            className="absolute left-0 block w-full"
+            style={{
+              top: `${(MOTION_TOP / HERO_H) * 100}%`,
+              height: `${(MOTION_H / HERO_H) * 100}%`,
+            }}
+          />
+        </div>
+        <div data-hero-parallax="fg" className="absolute inset-0">
+          <canvas ref={fgRef} className="absolute inset-0 block h-full w-full" />
+        </div>
         <canvas ref={gradeRef} className="absolute inset-0 block h-full w-full" />
         <HeroOverlay className="absolute inset-0 h-full w-full" />
       </div>

@@ -2828,7 +2828,7 @@ export function paintHeroGrade(ctx: Ctx) {
 /*  Entry point for the landscape layer                                */
 /* ------------------------------------------------------------------ */
 
-export function paintHeroLand(ctx: Ctx) {
+export function paintHeroLand(ctx: Ctx, opts?: { foreground?: boolean }) {
   const rng = mulberry(7151);
   ctx.clearRect(0, 0, HERO_W, HERO_H);
 
@@ -2872,5 +2872,12 @@ export function paintHeroLand(ctx: Ctx) {
   paintStation(ctx, rng);
   paintPoles(ctx);
   paintTrack(ctx, rng);
+  if (opts?.foreground !== false) paintForeground(ctx, rng);
+}
+
+/** Foreground meadow on its own transparent layer (fastest 2D parallax plane). */
+export function paintHeroForegroundLayer(ctx: Ctx) {
+  ctx.clearRect(0, 0, HERO_W, HERO_H);
+  const rng = mulberry(9917);
   paintForeground(ctx, rng);
 }

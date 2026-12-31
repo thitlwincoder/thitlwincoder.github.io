@@ -203,6 +203,65 @@ a {
   animation: page-float 7.5s ease-in-out infinite;
 }
 
+/* ---------- 2D scroll parallax hero ---------- */
+
+.hero-track {
+  position: relative;
+  height: 300svh;
+}
+
+.hero-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  isolation: isolate;
+}
+
+.hero-scroll-line {
+  position: relative;
+  display: inline-block;
+  width: 2.6rem;
+  height: 1px;
+  overflow: hidden;
+  background: rgba(244, 247, 244, 0.35);
+}
+
+.hero-scroll-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #f4f7f4;
+  animation: hero-scroll-sweep 2.4s ease-in-out infinite;
+}
+
+@keyframes hero-scroll-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  55%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-track {
+    height: 100svh;
+  }
+
+  .hero-stage {
+    position: relative;
+  }
+
+  .hero-scroll-line::after {
+    animation: none;
+  }
+}
+
 /* ---------- Hero (GSAP-driven) ---------- */
 
 .hero-layer {

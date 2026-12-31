@@ -1,9 +1,4 @@
-import { About } from "@/components/about";
-import { Contact } from "@/components/contact";
-import { Experience } from "@/components/experience";
 import { Hero } from "@/components/hero";
-import { SelectedWork } from "@/components/selected-work";
-import { Toolkit } from "@/components/toolkit";
 import { site } from "@/content/site";
 
 const personJsonLd = {
@@ -38,11 +33,6 @@ export default function Home() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }}
       />
       <Hero />
-      <SelectedWork />
-      <About />
-      <Experience />
-      <Toolkit />
-      <Contact />
     </main>
   );
 }
