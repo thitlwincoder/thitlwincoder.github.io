@@ -51,25 +51,75 @@ export function paintSky(
   ctx.fillRect(0, 0, w, h);
 
   const rng = mulberry(seed);
-  for (let i = 0; i < 150; i++) {
-    const y = range(rng, 0, 640);
-    const band = Math.min(bands.length - 2, Math.floor((y / 640) * (bands.length - 1)));
+  const skyH = h * 0.74;
+  const bandAt = (y: number) => Math.min(bands.length - 2, Math.floor((y / skyH) * (bands.length - 1)));
+
+  // layered colour washes stacked up the sky like gouache bands
+  for (let i = 0; i < 160; i++) {
+    const y = range(rng, 0, skyH);
+    const idx = bandAt(y);
     dab(
       ctx,
-      range(rng, -80, w + 80),
+      range(rng, -140, w + 140),
       y,
-      range(rng, 50, 150),
-      pick(rng, [bands[band], bands[band + 1]]),
-      range(rng, 0.04, 0.1),
+      range(rng, 24, 66),
+      pick(rng, [bands[idx], bands[idx + 1]]),
+      range(rng, 0.05, 0.13),
       0,
-      0,
-      range(rng, 2.6, 5.2),
+      range(rng, -0.02, 0.02),
+      range(rng, 3.2, 6.4),
     );
   }
-  const lift = ctx.createLinearGradient(0, 380, 0, 660);
+  // subtle dry-brush texture following the horizon
+  for (let i = 0; i < 120; i++) {
+    const y = range(rng, 0, skyH * 0.94);
+    const idx = bandAt(y);
+    dab(
+      ctx,
+      range(rng, -100, w + 100),
+      y,
+      range(rng, 20, 44),
+      pick(rng, [bands[idx], bands[idx + 1], "#ffffff"]),
+      range(rng, 0.05, 0.11),
+      3,
+      range(rng, -0.035, 0.035),
+      range(rng, 3.2, 5.8),
+    );
+  }
+  // high pale mist band drifting across the upper sky
+  const mistY = h * 0.36;
+  for (let i = 0; i < 30; i++) {
+    dab(
+      ctx,
+      range(rng, -120, w + 120),
+      mistY + range(rng, -30, 34),
+      range(rng, 26, 58),
+      pick(rng, ["#eef6f8", "#f7f9ef", "#e3f0f5", "#fbf8ec"]),
+      range(rng, 0.06, 0.14),
+      0,
+      range(rng, -0.03, 0.03),
+      range(rng, 3.6, 5.6),
+    );
+  }
+  // warm horizon glow lifting off the hills
+  const lift = ctx.createLinearGradient(0, h * 0.42, 0, h * 0.74);
   for (const [at, color] of haze) lift.addColorStop(at, color);
   ctx.fillStyle = lift;
-  ctx.fillRect(0, 380, w, 300);
+  ctx.fillRect(0, h * 0.42, w, h * 0.32);
+  for (let i = 0; i < 30; i++) {
+    const y = h * (0.58 + rng() * 0.16);
+    dab(
+      ctx,
+      range(rng, -100, w + 100),
+      y,
+      range(rng, 26, 58),
+      pick(rng, ["#fff2d4", "#ffe8c2", "#fdf6e4", "#f8e5c2"]),
+      range(rng, 0.05, 0.13),
+      0,
+      range(rng, -0.02, 0.02),
+      range(rng, 3.6, 6),
+    );
+  }
 }
 
 export function paintGhibliSky(ctx: Ctx, w: number, h: number) {
@@ -105,33 +155,102 @@ export type BackdropVariant = "mountain" | "field" | "sea";
 
 export function paintGhibliCirrus(ctx: Ctx) {
   ctx.clearRect(0, 0, CLOUD_W, CLOUD_H);
-  const defs: [number, number, number, number, number, number][] = [
-    // x, y, length, angle(rad), width, alpha
-    [180, 70, 540, -0.08, 18, 0.3],
-    [760, 120, 450, -0.05, 14, 0.25],
-    [1260, 64, 620, -0.09, 20, 0.28],
-    [1820, 130, 490, -0.06, 15, 0.24],
-    [2240, 88, 400, -0.07, 17, 0.22],
-    [540, 210, 380, 0.04, 11, 0.18],
-    [1540, 230, 420, 0.03, 11, 0.16],
-    [300, 300, 300, -0.02, 9, 0.14],
-    [1080, 320, 340, 0.02, 9, 0.14],
-    [2000, 290, 320, -0.03, 9, 0.13],
+  type Strand = {
+    x: number;
+    y: number;
+    len: number;
+    rise: number;
+    curl: number;
+    bend: number;
+    width: number;
+    alpha: number;
+    seed: number;
+  };
+  // x, y, length, rise, curl (hooked tail), bend (mid arch), width, alpha, seed
+  const strands: Strand[] = [
+    { x: 60, y: 92, len: 760, rise: -46, curl: 64, bend: -30, width: 19, alpha: 0.28, seed: 9101 },
+    { x: 620, y: 150, len: 520, rise: -24, curl: 48, bend: -18, width: 13, alpha: 0.22, seed: 9102 },
+    { x: 1080, y: 74, len: 820, rise: -52, curl: 78, bend: -26, width: 21, alpha: 0.26, seed: 9103 },
+    { x: 1660, y: 132, len: 600, rise: -20, curl: 52, bend: 16, width: 14, alpha: 0.22, seed: 9104 },
+    { x: 2090, y: 96, len: 520, rise: -40, curl: 60, bend: -22, width: 16, alpha: 0.22, seed: 9105 },
+    { x: 420, y: 236, len: 460, rise: -16, curl: 40, bend: 12, width: 10, alpha: 0.16, seed: 9106 },
+    { x: 900, y: 292, len: 380, rise: -10, curl: 30, bend: -10, width: 9, alpha: 0.13, seed: 9107 },
+    { x: 1420, y: 252, len: 500, rise: -18, curl: 44, bend: -14, width: 11, alpha: 0.16, seed: 9108 },
+    { x: 1900, y: 298, len: 400, rise: -12, curl: 34, bend: 10, width: 9, alpha: 0.13, seed: 9109 },
+    { x: 2240, y: 248, len: 430, rise: -14, curl: 36, bend: -12, width: 10, alpha: 0.14, seed: 9110 },
+    { x: 240, y: 360, len: 330, rise: -8, curl: 24, bend: 8, width: 8, alpha: 0.11, seed: 9111 },
+    { x: 1280, y: 374, len: 360, rise: -8, curl: 26, bend: -8, width: 8, alpha: 0.1, seed: 9112 },
   ];
-  for (let d = 0; d < defs.length; d++) {
-    const [x0, y0, len, ang, width, alpha] = defs[d];
-    const rng = mulberry(9100 + d * 17);
-    const n = Math.round(len / 7);
-    for (let i = 0; i < n; i++) {
-      const t = i / n;
-      const taper = Math.sin(Math.PI * t);
-      const x = x0 + Math.cos(ang) * len * t;
-      const y = y0 + Math.sin(ang) * len * t + Math.sin(t * 7 + d) * 9;
-      const r = width * (0.35 + 0.65 * taper) * range(rng, 0.8, 1.2);
-      const a = alpha * taper * range(rng, 0.35, 1);
-      const offs = wrapOffsets(((x % CLOUD_W) + CLOUD_W) % CLOUD_W, r * 5, CLOUD_W);
-      for (const ox of offs) {
-        dab(ctx, ox, y, r, pick(rng, ["#ffffff", "#f8fbff", "#eef6fd"]), a, 0, ang, range(rng, 4.2, 6.4));
+  for (const st of strands) {
+    const rng = mulberry(st.seed);
+    const p0: [number, number] = [st.x, st.y];
+    const p1: [number, number] = [st.x + st.len * 0.34, st.y + st.rise * 0.42 + st.bend];
+    const p2: [number, number] = [st.x + st.len * 0.72, st.y + st.rise * 0.8 - st.bend * 0.5];
+    const p3: [number, number] = [st.x + st.len * 0.98, st.y + st.rise + st.curl];
+    const at = (t: number): [number, number] => {
+      const u = 1 - t;
+      const a = u * u * u;
+      const b = 3 * u * u * t;
+      const c = 3 * u * t * t;
+      const d = t * t * t;
+      return [a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]];
+    };
+    const tanAt = (t: number): number => {
+      const [x0, y0] = at(Math.max(0, t - 0.02));
+      const [x1, y1] = at(Math.min(1, t + 0.02));
+      return Math.atan2(y1 - y0, x1 - x0);
+    };
+    const steps = Math.max(24, Math.round(st.len / 9.5));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const [x, y] = at(t);
+      const ang = tanAt(t);
+      // thin inlet, full feather belly, fibre-thin hooked tail
+      const taper = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.03)), 0.8) * (1 - 0.34 * t);
+      const vary = 0.82 + 0.18 * Math.sin(t * 15 + st.seed);
+      const r = st.width * (0.26 + 0.74 * taper) * vary * range(rng, 0.86, 1.14);
+      const a = st.alpha * (0.35 + 0.65 * taper) * range(rng, 0.6, 1);
+      const col = pick(rng, ["#ffffff", "#f9fcff", "#eef6fd"]);
+      const j1 = range(rng, -1, 1) * st.width * 0.14;
+      const j2 = range(rng, -1, 1) * st.width * 0.1;
+      const fib = range(rng, 2.6, 3.8);
+      const wx = ((x % CLOUD_W) + CLOUD_W) % CLOUD_W;
+      for (const ox of wrapOffsets(wx, r * 4.4, CLOUD_W)) {
+        // feather-soft outer veil
+        dab(ctx, ox, y + j1, r * 1.3, col, a * 0.46, 0, ang, 2.8);
+        // painted opaque core, brushed along the path
+        dab(ctx, ox, y + j2, r * 0.7, col, a * 0.92, 1, ang, 1.9);
+        if (i % 3 === 0) {
+          // dry fibre highlight along the spine
+          dab(ctx, ox, y, r * 0.4, "#ffffff", a * 0.82, 3, ang, fib);
+        }
+      }
+    }
+    // combed feather barbs trailing off the underside of the strand
+    const barbs = Math.max(4, Math.round(st.len / 115));
+    for (let b = 0; b < barbs; b++) {
+      const t = range(rng, 0.16, 0.84);
+      const [bx, by] = at(t);
+      const ang = tanAt(t);
+      const bl = range(rng, 26, 64) * (0.62 + st.width / 30);
+      const tilt = ang + range(rng, 0.42, 0.85);
+      const pts: [number, number][] = [
+        [bx, by],
+        [bx + Math.cos(tilt) * bl * 0.55, by + Math.sin(tilt) * bl * 0.42 + 2],
+        [bx + Math.cos(tilt) * bl, by + Math.sin(tilt) * bl * 0.7 + 4],
+      ];
+      const bw = range(rng, 1.1, 2.6);
+      const ba = st.alpha * range(rng, 0.5, 0.9);
+      const wx = ((bx % CLOUD_W) + CLOUD_W) % CLOUD_W;
+      for (const ox of wrapOffsets(wx, bl + 8, CLOUD_W)) {
+        const sh = ox - bx;
+        curve(
+          ctx,
+          pts.map(([px, py]) => [px + sh, py] as [number, number]),
+          "rgba(255,255,255,0.9)",
+          bw,
+          ba,
+        );
       }
     }
   }
@@ -152,45 +271,130 @@ function paintCloudMound(
 ) {
   const rng = mulberry(seed);
   const spans: [number, number, number][] = [
-    [-128, 2, 36],
-    [-84, -12, 42],
-    [-34, -26, 46],
-    [20, -32, 44],
-    [72, -18, 42],
-    [118, 0, 36],
-    [-152, 12, 28],
-    [148, 14, 28],
-    [-60, -46, 32],
-    [12, -58, 34],
-    [58, -44, 30],
+    // wide base row
+    [-168, 8, 26],
+    [-128, 4, 32],
+    [-84, 10, 34],
+    [-40, 6, 36],
+    [6, 10, 34],
+    [50, 4, 36],
+    [96, 10, 33],
+    [136, 6, 30],
+    [170, 10, 24],
+    // rising crown
+    [-106, -14, 30],
+    [-64, -30, 34],
+    [-22, -38, 36],
+    [22, -34, 34],
+    [64, -24, 32],
+    [104, -8, 28],
+    // cauliflower tips breaking up the silhouette
+    [-76, -44, 22],
+    [-30, -58, 24],
+    [16, -56, 22],
+    [54, -42, 22],
+    [-146, -6, 20],
+    [142, -2, 20],
   ];
   const lobes = spans.map(([dx, dy, r]) => ({
-    x: cx + dx * s + range(rng, -6, 6) * s,
-    y: baseY + dy * s + range(rng, -4, 4) * s,
-    r: r * s * range(rng, 0.88, 1.12),
+    x: cx + dx * s + range(rng, -5, 5) * s,
+    y: baseY + dy * s + range(rng, -3, 3) * s,
+    r: r * s * range(rng, 0.9, 1.1),
   }));
-  const xs = wrapOffsets(cx, 190 * s, wrapW);
+  const topEdge = baseY - 58 * s;
+  const xs = wrapOffsets(((cx % wrapW) + wrapW) % wrapW, 205 * s, wrapW);
   for (const shift of xs) {
+    // same rng seed per copy keeps wrapped edges identical across the seam
+    const rr = mulberry(seed * 31 + 7);
     const dx = shift - cx;
+    // cool blue-grey belly mass pushed down-right
     for (const p of lobes) {
-      dab(ctx, p.x + dx + p.r * 0.14, p.y + p.r * 0.16, p.r * 1.02, pick(rng, pal.shadow), 0.72, 1, rng() * 6, 1.15);
+      dab(
+        ctx,
+        p.x + dx + p.r * 0.14,
+        p.y + p.r * 0.3,
+        p.r * 1.04,
+        pick(rr, pal.shadow),
+        0.62,
+        1,
+        range(rr, -0.2, 0.2),
+        1.12,
+      );
     }
+    // base shade ribbon anchoring the mound to the horizon
+    for (let k = 0; k < 5; k++) {
+      dab(
+        ctx,
+        cx + dx + range(rr, -150, 150) * s,
+        baseY + range(rr, -2, 8) * s,
+        range(rr, 24, 42) * s,
+        pick(rr, pal.shadow),
+        0.42,
+        1,
+        0,
+        2.1,
+      );
+    }
+    // warm sunlit body built in overlapping clusters
     for (const p of lobes) {
-      dab(ctx, p.x + dx, p.y, p.r * 0.95, pick(rng, pal.body), 0.94, 1, rng() * 6, range(rng, 1.02, 1.16));
-      for (let k = 0; k < 2; k++) {
-        const a = -Math.PI * range(rng, 0.55, 0.98);
+      dab(
+        ctx,
+        p.x + dx - p.r * 0.06,
+        p.y - p.r * 0.08,
+        p.r * 0.94,
+        pick(rr, pal.body),
+        0.96,
+        1,
+        range(rr, -0.15, 0.15),
+        range(rr, 1.04, 1.16),
+      );
+    }
+    // crisp lit rims along the upper-left crown
+    for (const p of lobes) {
+      const n = p.r > 28 * s ? 2 : 1;
+      for (let k = 0; k < n; k++) {
+        const a = -Math.PI * range(rr, 0.52, 0.98);
         dab(
           ctx,
-          p.x + dx + Math.cos(a) * p.r * 0.28,
-          p.y + Math.sin(a) * p.r * 0.26,
-          p.r * range(rng, 0.38, 0.58),
-          pick(rng, pal.hi),
-          range(rng, 0.55, 0.86),
+          p.x + dx + Math.cos(a) * p.r * 0.5,
+          p.y + Math.sin(a) * p.r * 0.46,
+          p.r * range(rr, 0.34, 0.5),
+          pick(rr, pal.hi),
+          range(rr, 0.72, 0.95),
           1,
-          rng() * 6,
-          1.1,
+          range(rr, -0.2, 0.2),
+          1.12,
         );
       }
+    }
+    // small cool inner folds with warm bounced their undersides
+    for (let k = 0; k < 6; k++) {
+      const p = pick(rr, lobes);
+      dab(
+        ctx,
+        p.x + dx + p.r * range(rr, 0.1, 0.4),
+        p.y + p.r * range(rr, 0.18, 0.42),
+        p.r * range(rr, 0.32, 0.46),
+        pick(rr, pal.shadow),
+        range(rr, 0.28, 0.42),
+        1,
+        rr() * 6,
+        1.18,
+      );
+    }
+    // bright broken rim light on the very top of the crown
+    for (let k = 0; k < 3; k++) {
+      dab(
+        ctx,
+        cx + dx + range(rr, -70, 60) * s,
+        topEdge + range(rr, -8, 6) * s,
+        range(rr, 9, 15) * s,
+        pick(rr, pal.hi),
+        0.85,
+        1,
+        range(rr, -0.3, 0.1),
+        1.5,
+      );
     }
   }
 }
@@ -219,13 +423,17 @@ export function paintGhibliCloudBank(ctx: Ctx, variant: BackdropVariant = "mount
   const defs: [number, number, number, number][] =
     variant === "field"
       ? [
-          [150, 532, 1.2, 151],
-          [560, 522, 1.0, 152],
-          [1000, 534, 1.34, 153],
-          [1450, 522, 1.12, 154],
-          [1880, 534, 1.28, 155],
-          [2240, 520, 1.04, 156],
-          [2380, 538, 0.86, 157],
+          [110, 532, 1.08, 151],
+          [330, 524, 1.18, 158],
+          [560, 528, 1.02, 152],
+          [790, 520, 1.22, 159],
+          [1010, 532, 1.32, 153],
+          [1260, 524, 1.1, 160],
+          [1460, 522, 1.12, 154],
+          [1700, 528, 1.2, 161],
+          [1890, 532, 1.26, 155],
+          [2120, 522, 1.12, 162],
+          [2350, 524, 0.98, 156],
         ]
       : variant === "sea"
         ? [
@@ -248,7 +456,26 @@ export function paintGhibliCloudBank(ctx: Ctx, variant: BackdropVariant = "mount
             [1230, 540, 0.52, 58],
           ];
   for (const [cx, cy, s, seed] of defs) paintCloudMound(ctx, cx, cy, s, seed, pal);
-  // soft haze under the bank so it merges into the horizon
+
+  // tiny detached puffs trailing off the main row
+  const prng = mulberry(variant === "field" ? 1616 : variant === "sea" ? 1617 : 1618);
+  const puffCount = variant === "field" ? 34 : 18;
+  for (let i = 0; i < puffCount; i++) {
+    const x = range(prng, 0, CLOUD_W);
+    const y = range(prng, variant === "field" ? 466 : 480, variant === "field" ? 542 : 552);
+    const r = range(prng, 5, variant === "field" ? 14 : 11);
+    const body = pick(prng, pal.body);
+    const shade = pick(prng, pal.shadow);
+    const hi = pick(prng, pal.hi);
+    const rot = range(prng, -0.2, 0.2);
+    for (const ox of wrapOffsets(x, r * 2.2, CLOUD_W)) {
+      dab(ctx, ox + r * 0.25, y + r * 0.35, r, shade, 0.48, 1, rot, 1.2);
+      dab(ctx, ox, y, r * 0.85, body, 0.86, 1, rot, 1.35);
+      dab(ctx, ox - r * 0.28, y - r * 0.25, r * 0.46, hi, 0.82, 1, rot, 1.12);
+    }
+  }
+
+  // soft haze bands under the bank so it merges into the horizon
   const haze = ctx.createLinearGradient(0, 470, 0, 600);
   const hz = variant === "sea" ? "244,242,230" : variant === "field" ? "242,246,238" : "236,242,238";
   haze.addColorStop(0, `rgba(${hz},0)`);
@@ -256,6 +483,15 @@ export function paintGhibliCloudBank(ctx: Ctx, variant: BackdropVariant = "mount
   haze.addColorStop(1, `rgba(${hz},0.46)`);
   ctx.fillStyle = haze;
   ctx.fillRect(0, 470, CLOUD_W, 150);
+  for (let i = 0; i < 14; i++) {
+    const x = range(prng, 0, CLOUD_W);
+    const y = range(prng, 496, 544);
+    const r = range(prng, 60, 150);
+    const a = range(prng, 0.06, 0.14);
+    for (const ox of wrapOffsets(x, r * 3.8, CLOUD_W)) {
+      dab(ctx, ox, y, r, `rgb(${hz})`, a, 0, 0, 3.8);
+    }
+  }
 }
 
 function paintCumulusTower(ctx: Ctx, cx: number, baseY: number, s: number, seed: number, wrapW = CLOUD_W) {
@@ -295,94 +531,166 @@ function paintCumulusTower(ctx: Ctx, cx: number, baseY: number, s: number, seed:
     [34, -256, 28],
     [70, -146, 34],
     [-104, -178, 30],
+    // crisp crown tips topping the towers
+    [-88, -238, 20],
+    [-40, -270, 18],
+    [12, -286, 16],
+    [58, -274, 18],
+    [116, -252, 18],
+    [168, -204, 22],
+    [-176, -170, 22],
+    [-232, -94, 22],
   ];
   const lobes = defs.map(([dx, dy, r]) => ({
-    x: cx + dx * s + range(rng, -7, 7) * s,
-    y: baseY + dy * s + range(rng, -5, 5) * s,
+    x: cx + dx * s + range(rng, -6, 6) * s,
+    y: baseY + dy * s + range(rng, -4, 4) * s,
     r: r * s * range(rng, 0.92, 1.08),
   }));
-  for (const shift of wrapOffsets(cx, 310 * s, wrapW)) {
-    const dx = shift - cx;
-    // cool shadow silhouette, pushed down-right
+  const baseShadow = ["#8ea6c8", "#9bb1cf", "#a6bad6"];
+  const foldCols = ["#7f95bf", "#8ba0c7", "#96aacd"];
+  const bodyCols = ["#f5f1e5", "#f9f5ea", "#fcf9f0"];
+  const hiCols = ["#ffffff", "#fffdf6", "#fdf8ea", "#fff8e6"];
+  const x0 = ((cx % wrapW) + wrapW) % wrapW;
+  for (const shift of wrapOffsets(x0, 345 * s, wrapW)) {
+    const dx = shift - x0;
+    // same seed per copy keeps the tower identical when it wraps the seam
+    const rr = mulberry(seed * 37 + 11);
+    // crisp cool silhouette, nudged down-right to carve the lit edge
     for (const p of lobes) {
-      dab(
-        ctx,
-        p.x + dx + p.r * 0.16,
-        p.y + p.r * 0.2,
-        p.r * 1.04,
-        pick(rng, ["#98b0cd", "#a4bad5", "#b0c4dc"]),
-        0.74,
-        1,
-        rng() * 6,
-        1.15,
-      );
+      dab(ctx, p.x + dx + p.r * 0.1, p.y + p.r * 0.14, p.r * 1.02, pick(rr, baseShadow), 0.78, 1, rr() * 6, 1.12);
     }
     // warm sunlit body
     for (const p of lobes) {
-      dab(ctx, p.x + dx, p.y, p.r * 0.97, pick(rng, ["#f5f1e5", "#f9f5ea", "#fcf9f0"]), 0.97, 1, rng() * 6, range(rng, 1.02, 1.18));
-      for (let k = 0; k < 2; k++) {
-        const a = -Math.PI * range(rng, 0.55, 0.96);
-        dab(
-          ctx,
-          p.x + dx + Math.cos(a) * p.r * 0.3,
-          p.y + Math.sin(a) * p.r * 0.28,
-          p.r * range(rng, 0.42, 0.62),
-          pick(rng, ["#ffffff", "#fdfaf0", "#fffdf6"]),
-          range(rng, 0.6, 0.9),
-          1,
-          rng() * 6,
-          1.1,
-        );
-      }
+      dab(ctx, p.x + dx, p.y, p.r * 0.96, pick(rr, bodyCols), 0.97, 1, range(rr, -0.2, 0.2), range(rr, 1.03, 1.15));
     }
-    // blue-lavender underside
-    const sorted = [...lobes].sort((a, b) => b.y - a.y);
-    for (const p of sorted) {
-      if (p.y > baseY - 165 * s || rng() < 0.45) {
+    // deep blue-violet inner folds shading the lower-right of the mass
+    for (const p of lobes) {
+      if (p.y > baseY - 175 * s || rr() < 0.5) {
         dab(
           ctx,
-          p.x + dx + p.r * 0.28,
+          p.x + dx + p.r * 0.3,
           p.y + p.r * 0.34,
-          p.r * 0.52,
-          pick(rng, ["#b8c8dc", "#aac0d6", "#c4d2e3"]),
-          range(rng, 0.3, 0.52),
+          p.r * 0.5,
+          pick(rr, foldCols),
+          range(rr, 0.3, 0.5),
           1,
-          rng() * 6,
+          rr() * 6,
           1.2,
         );
       }
     }
-    // warm bounce along the flat base
-    for (let i = 0; i < 5; i++) {
+    // extra cool pockets tucked between neighbouring puffs
+    for (let k = 0; k < 10; k++) {
+      const p = pick(rr, lobes);
       dab(
         ctx,
-        cx + dx + range(rng, -180, 180) * s,
-        baseY + range(rng, -16, 8) * s,
-        range(rng, 30, 52) * s,
-        pick(rng, ["#e8e5dc", "#f0ece1"]),
-        range(rng, 0.3, 0.5),
+        p.x + dx + p.r * range(rr, 0.18, 0.5),
+        p.y + p.r * range(rr, 0.22, 0.5),
+        p.r * range(rr, 0.28, 0.42),
+        pick(rr, foldCols),
+        range(rr, 0.26, 0.44),
+        1,
+        rr() * 6,
+        1.25,
+      );
+    }
+    // sunlit puff crowns upper-left of each lobe (dimmer on the shaded lower mass)
+    for (const p of lobes) {
+      const shaded = p.y > baseY - 150 * s;
+      for (let k = 0; k < 2; k++) {
+        const a = -Math.PI * range(rr, 0.55, 0.98);
+        dab(
+          ctx,
+          p.x + dx + Math.cos(a) * p.r * 0.3,
+          p.y + Math.sin(a) * p.r * 0.27,
+          p.r * range(rr, 0.38, 0.58),
+          pick(rr, shaded ? ["#dbe3ee", "#e7ecf2", "#f2f3f2"] : hiCols),
+          shaded ? range(rr, 0.26, 0.46) : range(rr, 0.58, 0.88),
+          1,
+          rr() * 6,
+          1.12,
+        );
+      }
+    }
+    // warm bounce along the flat base
+    for (let i = 0; i < 6; i++) {
+      dab(
+        ctx,
+        cx + dx + range(rr, -190, 180) * s,
+        baseY + range(rr, -12, 6) * s,
+        range(rr, 30, 52) * s,
+        pick(rr, ["#ecdcc0", "#f0e3ca", "#e8d6ba"]),
+        range(rr, 0.3, 0.46),
         0,
         0,
-        2.0,
+        2.3,
+      );
+    }
+    // warm reflected touches climbing the lowest puffs
+    for (let i = 0; i < 6; i++) {
+      const p = pick(rr, lobes);
+      dab(
+        ctx,
+        p.x + dx + p.r * 0.1,
+        p.y + p.r * range(rr, 0.4, 0.6),
+        p.r * range(rr, 0.24, 0.36),
+        pick(rr, ["#f2e6d0", "#eddfc7"]),
+        range(rr, 0.24, 0.4),
+        1,
+        0,
+        1.3,
       );
     }
     // crisp bright rim on the upper crowns
     for (const p of lobes) {
       if (p.y > baseY - 110 * s) continue;
       for (let k = 0; k < 3; k++) {
-        const a = -Math.PI * range(rng, 0.55, 1.05);
+        const a = -Math.PI * range(rr, 0.55, 1.05);
         dab(
           ctx,
           p.x + dx + Math.cos(a) * p.r * 0.82,
           p.y + Math.sin(a) * p.r * 0.78,
-          range(rng, 9, 18) * s,
-          pick(rng, ["#ffffff", "#fffef8", "#fdf8ea"]),
-          range(rng, 0.7, 0.95),
+          range(rr, 7, 13) * s,
+          pick(rr, hiCols),
+          range(rr, 0.78, 0.98),
           1,
-          rng() * 6,
-          1.3,
+          rr() * 6,
+          1.45,
         );
       }
+    }
+  }
+}
+
+/** Small detached scud puff drifting between the main towers. */
+function paintScud(ctx: Ctx, cx: number, cy: number, s: number, seed: number, wrapW = CLOUD_W) {
+  const lobes: [number, number, number][] = [
+    [-26, 4, 16],
+    [-6, -4, 20],
+    [18, 0, 17],
+    [34, 6, 12],
+    [2, 10, 14],
+  ];
+  const x0 = ((cx % wrapW) + wrapW) % wrapW;
+  for (const shift of wrapOffsets(x0, 58 * s, wrapW)) {
+    const dx = shift - x0;
+    const rr = mulberry(seed + 5);
+    for (const [lx, ly, lr] of lobes) {
+      dab(
+        ctx,
+        cx + dx + (lx + lr * 0.18) * s,
+        cy + (ly + lr * 0.24) * s,
+        lr * s * 1.02,
+        pick(rr, ["#a9bcd6", "#b5c6dc", "#9db2cf"]),
+        0.62,
+        1,
+        rr() * 6,
+        1.15,
+      );
+    }
+    for (const [lx, ly, lr] of lobes) {
+      dab(ctx, cx + dx + lx * s, cy + ly * s, lr * s * 0.94, pick(rr, ["#f7f3e8", "#fbf7ec", "#fdfbf2"]), 0.95, 1, rr() * 6, 1.08);
+      dab(ctx, cx + dx + (lx - lr * 0.28) * s, cy + (ly - lr * 0.3) * s, lr * s * 0.46, "#ffffff", 0.85, 1, rr() * 6, 1.1);
     }
   }
 }
@@ -417,6 +725,22 @@ export function paintGhibliCumulus(ctx: Ctx, variant: BackdropVariant = "mountai
             [2280, 502, 0.76, 46],
           ];
   for (const [cx, baseY, s, seed] of defs) paintCumulusTower(ctx, cx, baseY, s, seed);
+  if (variant === "field") {
+    // small detached scud puffs drifting in the saddles between the towers
+    const scuds: [number, number, number, number][] = [
+      [590, 432, 0.95, 171],
+      [612, 498, 0.65, 172],
+      [1150, 438, 0.85, 173],
+      [1122, 504, 0.58, 174],
+      [1735, 426, 0.9, 175],
+      [1772, 498, 0.6, 176],
+      [2175, 450, 0.78, 177],
+      [2212, 512, 0.55, 178],
+      [40, 442, 0.72, 179],
+      [72, 506, 0.5, 180],
+    ];
+    for (const [sx, sy, ss, seed] of scuds) paintScud(ctx, sx, sy, ss, seed);
+  }
 }
 
 /* ------------------------------------------------------------------ */

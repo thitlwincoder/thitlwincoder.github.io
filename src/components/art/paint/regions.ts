@@ -348,15 +348,23 @@ function paintFieldSky(ctx: Ctx) {
       [1, "rgba(250,242,212,0.42)"],
     ],
   );
-  // tiny distant birds gliding high in the summer sky
-  const rng = mulberry(20260811);
-  for (let i = 0; i < 9; i++) {
-    const x = range(rng, 320, 1380);
-    const y = range(rng, 110, 290);
-    const s = range(rng, 2.2, 4.4);
-    curve(ctx, [[x - s * 2, y - s * 0.5], [x - s * 0.6, y], [x, y + s * 0.4]], "rgba(44,66,92,0.52)", 1.1, 0.75);
-    curve(ctx, [[x, y + s * 0.4], [x + s * 0.7, y - s * 0.2], [x + s * 2.1, y - s * 0.7]], "rgba(44,66,92,0.52)", 1.1, 0.75);
-  }
+  // two small distant flocks of birds gliding high in the summer sky
+  const flock = (cx: number, cy: number, count: number, s: number, seed: number) => {
+    const rng = mulberry(seed);
+    const col = "rgba(38,58,84,0.62)";
+    for (let i = 0; i < count; i++) {
+      const rank = Math.ceil(i / 2);
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = cx + i * range(rng, 15, 23) + range(rng, -5, 5);
+      const y = cy + side * rank * range(rng, 6.5, 10.5) + Math.sin(i * 1.7) * 3.5;
+      const bs = s * range(rng, 0.76, 1.16);
+      const flap = range(rng, 0.35, 0.72);
+      curve(ctx, [[x - bs * 2.1, y - bs * flap], [x - bs * 0.9, y - bs * 0.1], [x, y + bs * 0.34]], col, 1.05, 0.74);
+      curve(ctx, [[x, y + bs * 0.34], [x + bs * 0.9, y - bs * 0.24], [x + bs * 2.2, y - bs * flap * 0.9]], col, 1.05, 0.74);
+    }
+  };
+  flock(286, 158, 6, 3.3, 20260811);
+  flock(1228, 236, 5, 2.7, 20260812);
 }
 
 function paintFieldFar(ctx: Ctx) {
