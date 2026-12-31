@@ -61,14 +61,11 @@ function gradeAt(hour: number) {
   };
 }
 
-const STARS = Array.from({ length: 128 }, (_, i) => ({
-  left: (i * 37 + 11) % 100,
-  top: (i * 17 + 3) % 56,
-  size: ((i * 13) % 3) + 1,
-  delay: ((i * 7) % 40) / 10,
-}));
-
 /** Local-time grade: morning warm, midday bright, dusk amber, night deep blue with moon + stars. */
+export function starOpacity(hour: number) {
+  return Math.max(0, Math.min(1, gradeAt(hour).stars));
+}
+
 function lightFactor(h: number) {
   if (h >= 18.2 && h < 19.4) return smooth(h, 18.2, 19.4);
   if (h >= 19.4 || h < 5.2) return 1;
@@ -85,7 +82,6 @@ export function TimeOfDay() {
   const [hour, setHour] = useState<number | null>(null);
   const [hasOverride, setHasOverride] = useState(false);
   const lightsRef = useRef<HTMLCanvasElement>(null);
-  const skyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return watchLocalTime((h) => {
@@ -214,19 +210,7 @@ export function TimeOfDay() {
       ctx.restore();
     };
     draw();
-    // Anchor the star field to the sky world: it slides slowly as the camera rides east.
-    const moveSky = () => {
-      const el = skyRef.current;
-      if (!el) return;
-      const { camX } = getHeroScene();
-      el.style.transform = `translate3d(${((-camX * 0.07 / 3200) * 100).toFixed(4)}%, 0, 0)`;
-    };
-    moveSky();
-    const onScene = () => {
-      draw();
-      moveSky();
-    };
-    const unsub = subscribeHeroScene(onScene);
+    const unsub = subscribeHeroScene(() => draw());
     const ro = new ResizeObserver(() => draw());
     ro.observe(cv);
     window.addEventListener("resize", draw);
@@ -239,8 +223,6 @@ export function TimeOfDay() {
 
   if (hour === null) return null;
   const g = gradeAt(hour);
-  const starVis = Math.max(0, Math.min(1, g.stars));
-
   return (
     <div aria-hidden className="time-overlay pointer-events-none absolute inset-0 z-[3] overflow-hidden">
       <div
@@ -251,21 +233,6 @@ export function TimeOfDay() {
         className="time-tint absolute inset-0"
         style={{ background: rgba(g.mul), mixBlendMode: "multiply" }}
       />
-      <div ref={skyRef} className="time-sky" style={{ opacity: starVis }}>
-        {STARS.map((s, i) => (
-          <span
-            key={i}
-            className="time-star"
-            style={{
-              left: `${s.left}%`,
-              top: `${s.top}%`,
-              width: s.size,
-              height: s.size,
-              animationDelay: `${s.delay}s`,
-            }}
-          />
-        ))}
-      </div>
       <canvas ref={lightsRef} className="time-lights absolute inset-0 h-full w-full" />
       {process.env.NODE_ENV !== "production" && typeof document !== "undefined"
         ? createPortal(

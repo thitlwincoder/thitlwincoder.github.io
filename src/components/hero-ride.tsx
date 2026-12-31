@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { HeroOverlay } from "@/components/art/hero-overlay";
 import { AmbientLife } from "@/components/ambient-life";
+import { starOpacity } from "@/components/time-of-day";
 import {
   createSeaLife,
   drawSeaLifeSky,
@@ -43,6 +44,15 @@ import {
 } from "@/components/art/paint/world";
 
 const CENTER_X = HERO_W / 2;
+
+// Anchored night-sky stars (drawn behind the clouds; slides slowly with camX).
+const STAR_FIELD = Array.from({ length: 104 }, (_, i) => ({
+  x: ((i * 197 + 37) % 2460) + 20,
+  y: ((i * 113 + 19) % 470) + 12,
+  r: 0.75 + ((i * 13) % 4) * 0.28,
+  phase: ((i * 7) % 40) / 10,
+  speed: 0.8 + ((i * 3) % 7) * 0.22,
+}));
 const START_X = -520;
 const ARRIVE_DUR = 3.6;
 const CAM_MAX = WORLD_W - HERO_W;
@@ -354,6 +364,20 @@ export function HeroRide() {
       // One shared sky/clouds and one continuous parallax panorama from fields to coast.
       ctx.globalAlpha = 1;
       ctx.drawImage(sharedSky.c, 0, 0, VIEW_W, VIEW_H);
+
+      const stars = starOpacity(hour);
+      if (stars > 0.01) {
+        const shift = camX * 0.07;
+        for (const st of STAR_FIELD) {
+          const sx = st.x - shift;
+          if (sx < -4 || sx > HERO_W + 4) continue;
+          const twinkle = 0.52 + 0.48 * Math.sin(drift * st.speed + st.phase);
+          ctx.fillStyle = `rgba(255,248,222,${(0.86 * stars * twinkle).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(sx, st.y, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       drawCelestial(ctx, hour);
 
       const center = Math.max(0, camX + HERO_W / 2);
