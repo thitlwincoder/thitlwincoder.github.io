@@ -313,6 +313,12 @@ export function HeroRide() {
       return START_X + (STATION_X - START_X) * e;
     };
 
+    // While riding, ease the train from the station to the horizontal centre of the view.
+    const rideTrainX = (prog: number, cam: number) => {
+      const mix = smooth01(0, 0.035, prog);
+      return cam + STATION_X + (HERO_W / 2 - STATION_X) * mix;
+    };
+
     const drawRegion = (layer: { c: HTMLCanvasElement }, logicalX: number) => {
       const sx = clamp(logicalX, 0, Math.max(0, (layer.c.width / S) - HERO_W));
       ctx.drawImage(layer.c, sx * S, 0, HERO_W * S, HERO_H * S, 0, 0, HERO_W, HERO_H);
@@ -518,7 +524,7 @@ export function HeroRide() {
       scrollTarget = reduced ? 0 : readScroll();
       progress = scrollTarget;
       if (progress > 0.0001) arrival = ARRIVE_DUR;
-      prevTrainX = arrival >= ARRIVE_DUR ? STATION_X + progress * CAM_MAX : START_X;
+      prevTrainX = arrival >= ARRIVE_DUR ? rideTrainX(progress, progress * CAM_MAX) : START_X;
       trainX = prevTrainX;
       camX = progress * CAM_MAX;
       blendCenter = camX + HERO_W / 2;
@@ -659,7 +665,7 @@ export function HeroRide() {
         changed = true;
       }
       camX = progress * CAM_MAX;
-      trainX = arrival < ARRIVE_DUR ? arrivalX() : STATION_X + progress * CAM_MAX;
+      trainX = arrival < ARRIVE_DUR ? arrivalX() : rideTrainX(progress, camX);
 
       const centerNow = camX + HERO_W / 2;
       if (Math.abs(centerNow - blendCenter) > 0.05) {
