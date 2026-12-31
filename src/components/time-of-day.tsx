@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getTimeOverride, setTimeOverride, watchLocalTime } from "@/lib/local-time";
+import { getHeroScene, subscribeHeroScene } from "@/lib/hero-scene";
+import { heroTrackY } from "@/components/art/paint/hero";
 
 type K = {
   t: number;
@@ -67,9 +69,22 @@ const STARS = Array.from({ length: 64 }, (_, i) => ({
 }));
 
 /** Local-time grade: morning warm, midday bright, dusk amber, night deep blue with moon + stars. */
+function lightFactor(h: number) {
+  if (h >= 18.2 && h < 19.4) return smooth(h, 18.2, 19.4);
+  if (h >= 19.4 || h < 5.2) return 1;
+  if (h >= 5.2 && h < 6.4) return 1 - smooth(h, 5.2, 6.4);
+  return 0;
+}
+
+function smooth(x: number, a: number, b: number) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
 export function TimeOfDay() {
   const [hour, setHour] = useState<number | null>(null);
   const [hasOverride, setHasOverride] = useState(false);
+  const lightsRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     return watchLocalTime((h) => {
@@ -85,6 +100,111 @@ export function TimeOfDay() {
     if (canvas) {
       canvas.style.filter = `brightness(${g.bright.toFixed(3)}) saturate(${g.sat.toFixed(3)}) sepia(${g.sepia.toFixed(3)}) hue-rotate(${g.hue.toFixed(1)}deg)`;
     }
+  }, [hour]);
+
+  useEffect(() => {
+    const cv = lightsRef.current;
+    if (!cv || hour === null) return;
+    const glow = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, col: string, a: number) => {
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(${col},${a.toFixed(3)})`);
+      gr.addColorStop(0.35, `rgba(${col},${(a * 0.45).toFixed(3)})`);
+      gr.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = gr;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    const draw = () => {
+      const factor = lightFactor(hour);
+      const ctx = cv.getContext("2d");
+      if (!ctx) return;
+      const rect = cv.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(rect.width * dpr));
+      const h = Math.max(1, Math.round(rect.height * dpr));
+      if (cv.width !== w || cv.height !== h) {
+        cv.width = w;
+        cv.height = h;
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const scale = Math.max(w / 1600, h / 900);
+      const portrait = w / h < 0.8;
+      const ox = (w - 1600 * scale) * (portrait ? 0.82 : 0.9);
+      const oy = (h - 900 * scale) * 0.5;
+      ctx.setTransform(scale, 0, 0, scale, ox, oy);
+      const { camX, trainX } = getHeroScene();
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+
+      // ---- station / street lamps ----
+      const stationLights: [number, number, number, number][] = [
+        // worldX, worldY, halo radius, core radius
+        [1088, 553, 165, 10], // pendant lamp under the canopy
+        [971, 552, 190, 12], // street lamp by the station pole
+        [1382, 556, 145, 9], // far-side pole lamp
+      ];
+      for (const [wx, wy, hr, cr] of stationLights) {
+        const vx = wx - camX;
+        if (vx < -hr || vx > 1600 + hr) continue;
+        glow(ctx, vx, wy, hr, "255, 200, 120", 0.5 * factor);
+        glow(ctx, vx, wy, cr * 3.2, "255, 236, 178", 0.9 * factor);
+        // warm pool on the platform / ground below
+        ctx.save();
+        ctx.translate(vx, wy + 122);
+        ctx.scale(1, 0.3);
+        glow(ctx, 0, 0, 150, "255, 204, 132", 0.35 * factor);
+        ctx.restore();
+      }
+      // soft canopy underglow
+      const sxc = 1114 - camX;
+      if (sxc > -260 && sxc < 1860) {
+        ctx.save();
+        ctx.translate(sxc, 610);
+        ctx.scale(1, 0.45);
+        glow(ctx, 0, 0, 260, "255, 214, 150", 0.32 * factor);
+        ctx.restore();
+      }
+
+      // ---- tram headlamp + glowing windows ----
+      const vTrain = trainX - camX;
+      const ty = heroTrackY(trainX) - 1.6;
+      const ang = Math.atan2(heroTrackY(trainX + 6) - heroTrackY(trainX - 6), 12);
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const trainLights: [number, number, number, number][] = [
+        [190, -34, 110, 11], // headlamp
+        [-186, -54, 62, 7],
+        [-108, -54, 58, 6],
+        [-30, -54, 58, 6],
+        [46, -54, 58, 6],
+        [122, -54, 58, 6],
+      ];
+      for (const [lx, ly, hr, cr] of trainLights) {
+        const vx = vTrain + lx * ca - ly * sa;
+        const vy = ty + lx * sa + ly * ca;
+        glow(ctx, vx, vy, hr, "255, 205, 125", 0.42 * factor);
+        glow(ctx, vx, vy, cr * 3, "255, 240, 190", 0.88 * factor);
+      }
+      // broad warm spill from the lit windows on the ground
+      ctx.save();
+      ctx.translate(vTrain, ty + 62);
+      ctx.scale(1, 0.28);
+      glow(ctx, 0, 0, 260, "255, 198, 118", 0.3 * factor);
+      ctx.restore();
+
+      ctx.restore();
+    };
+    draw();
+    const unsub = subscribeHeroScene(() => draw());
+    const ro = new ResizeObserver(() => draw());
+    ro.observe(cv);
+    window.addEventListener("resize", draw);
+    return () => {
+      unsub();
+      ro.disconnect();
+      window.removeEventListener("resize", draw);
+    };
   }, [hour]);
 
   if (hour === null) return null;
@@ -116,6 +236,7 @@ export function TimeOfDay() {
           />
         ))}
       </div>
+      <canvas ref={lightsRef} className="time-lights absolute inset-0 h-full w-full" />
       {process.env.NODE_ENV !== "production" && typeof document !== "undefined"
         ? createPortal(
             <div className="time-debug pointer-events-auto fixed bottom-4 right-4 z-[100] flex items-center gap-3 border border-ink/20 bg-[#f4f1e8]/95 px-3 py-2 font-sans text-xs text-ink shadow-[0_12px_30px_-16px_rgba(8,20,15,0.6)] backdrop-blur">

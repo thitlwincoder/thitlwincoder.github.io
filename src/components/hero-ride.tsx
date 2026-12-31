@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { HeroOverlay } from "@/components/art/hero-overlay";
 import { getLocalHour, watchLocalTime } from "@/lib/local-time";
+import { setHeroScene } from "@/lib/hero-scene";
 import { dab, smooth, type Ctx } from "@/components/art/paint/engine";
 import {
   HERO_H,
@@ -304,6 +305,7 @@ export function HeroRide() {
       const ox = (cw - HERO_W * scale) * (portrait ? 0.82 : 0.9);
       const oy = (ch - HERO_H * scale) * 0.5;
 
+      setHeroScene(camX, trainX);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, cw, ch);
       ctx.fillStyle = "#cfe0ea";
