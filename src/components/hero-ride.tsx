@@ -106,7 +106,11 @@ export function HeroRide() {
     let disposed = false;
     let ready = false;
     let arrival = reduced ? ARRIVE_DUR : 0;
-    let p = 0;
+    // scroll-pan position (reversible: scroll up pans the world back left)
+    let camP = 0;
+    let scrollTarget = 0;
+    // furthest ride progress reached (latched: the train never backs up)
+    let trainP = 0;
     let maxP = 0;
     let dirty = true;
     let last = performance.now();
@@ -287,11 +291,14 @@ export function HeroRide() {
     const finishSetup = () => {
       if (disposed) return;
       fitCanvas();
-      maxP = reduced ? 0 : readScroll();
+      scrollTarget = reduced ? 0 : readScroll();
+      camP = scrollTarget;
+      maxP = scrollTarget;
+      trainP = scrollTarget;
       if (maxP > 0.0001) arrival = ARRIVE_DUR;
-      prevTrainX = arrival >= ARRIVE_DUR ? STATION_X : START_X;
+      prevTrainX = arrival >= ARRIVE_DUR ? STATION_X + trainP * CAM_MAX : START_X;
       trainX = prevTrainX;
-      camX = 0;
+      camX = camP * CAM_MAX;
       ready = true;
       setPainted(true);
       dirty = true;
@@ -307,6 +314,11 @@ export function HeroRide() {
     const onScroll = () => {
       if (!ready) return;
       const prog = readScroll();
+      if (Math.abs(prog - scrollTarget) > 0.00001) {
+        scrollTarget = prog;
+        // scroll up pans the world back left, but the train stays at its furthest point
+        dirty = true;
+      }
       if (prog > maxP) {
         maxP = prog;
         if (arrival < ARRIVE_DUR) {
@@ -367,13 +379,20 @@ export function HeroRide() {
         changed = true;
         moving = true;
       }
-      if (p < maxP) {
-        p = Math.min(maxP, p + (maxP - p) * (1 - Math.exp(-dt * 7)) + 0.00003);
+      if (Math.abs(camP - scrollTarget) > 0.00004) {
+        camP += (scrollTarget - camP) * (1 - Math.exp(-dt * 8));
         changed = true;
-        moving = true;
+      } else if (camP !== scrollTarget) {
+        camP = scrollTarget;
+        changed = true;
       }
-      camX = arrival >= ARRIVE_DUR ? p * CAM_MAX : 0;
-      trainX = arrival < ARRIVE_DUR ? arrivalX() : STATION_X + p * CAM_MAX;
+      if (trainP < maxP) {
+        trainP = Math.min(maxP, trainP + (maxP - trainP) * (1 - Math.exp(-dt * 7)) + 0.00003);
+        moving = true;
+        changed = true;
+      }
+      camX = camP * CAM_MAX;
+      trainX = arrival < ARRIVE_DUR ? arrivalX() : STATION_X + trainP * CAM_MAX;
 
       const dx = trainX - prevTrainX;
       if (dx > 0.05 && dx < 120) roll += dx;
