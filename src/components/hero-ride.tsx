@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { HeroOverlay } from "@/components/art/hero-overlay";
+import { AmbientLife } from "@/components/ambient-life";
 import { getLocalHour, watchLocalTime } from "@/lib/local-time";
 import { setHeroScene } from "@/lib/hero-scene";
 import { dab, smooth, type Ctx } from "@/components/art/paint/engine";
@@ -685,6 +686,7 @@ export function HeroRide() {
       <div ref={overlayRef} className="hero-world-overlay">
         <HeroOverlay className="absolute inset-0 h-full w-full" />
       </div>
+      <AmbientLife />
     </div>
   );
 }
