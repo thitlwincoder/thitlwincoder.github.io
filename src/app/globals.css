@@ -533,3 +533,55 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Local-time grading ---------- */
+
+.hero-2d-canvas {
+  transition: filter 1.2s ease;
+}
+
+.time-tint,
+.time-sky,
+.time-moon {
+  transition: opacity 1.2s ease, background 1.2s ease;
+}
+
+.time-moon {
+  width: clamp(46px, 6vw, 86px);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 0 18px rgba(255, 246, 214, 0.45));
+}
+
+.time-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff8de;
+  box-shadow: 0 0 4px rgba(255, 248, 222, 0.8);
+  animation: time-twinkle 2.8s ease-in-out infinite;
+}
+
+@keyframes time-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-2d-canvas,
+  .time-tint,
+  .time-sky,
+  .time-moon {
+    transition: none;
+  }
+
+  .time-star {
+    animation: none;
+  }
+}
+
