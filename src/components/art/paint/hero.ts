@@ -155,7 +155,7 @@ export function paintHeroSky(ctx: Ctx) {
 /*  Layer 2 — Cumulus clouds (transparent, drifts with GSAP)           */
 /* ------------------------------------------------------------------ */
 
-function paintCloud(ctx: Ctx, cx: number, cy: number, s: number, seed: number) {
+export function paintCloud(ctx: Ctx, cx: number, cy: number, s: number, seed: number) {
   const rng = mulberry(seed);
   type Puff = { x: number; y: number; r: number };
   const puffs: Puff[] = [];
@@ -503,7 +503,7 @@ function paintHills(ctx: Ctx, rng: Rng) {
 /* ------------------------------------------------------------------ */
 
 /** One small foliage billow: wavy shadow base, leaf dabs lit from upper-left, cap tufts and cool underside. */
-function paintMiniClump(ctx: Ctx, rng: Rng, cx: number, cy: number, r: number, tone: number, palOverride?: ClumpPalette) {
+export function paintMiniClump(ctx: Ctx, rng: Rng, cx: number, cy: number, r: number, tone: number, palOverride?: ClumpPalette) {
   const pal = palOverride ?? CLUMP_PALETTES[tone];
   const n = 10;
   const pts: [number, number][] = [];
@@ -646,7 +646,7 @@ const TREE_CLUMPS: [number, number, number, number][] = [
 ];
 
 /** A small broadleaf tree beside the line: leaning trunk, two boughs, layered billows. */
-function paintTreeClump(ctx: Ctx, rng: Rng, x: number, y: number, r: number, dark = false) {
+export function paintTreeClump(ctx: Ctx, rng: Rng, x: number, y: number, r: number, dark = false) {
   // ground shadow
   ctx.fillStyle = "rgba(18, 40, 30, 0.34)";
   ctx.beginPath();
@@ -722,7 +722,7 @@ function paintTreeClump(ctx: Ctx, rng: Rng, x: number, y: number, r: number, dar
 }
 
 /** Low roadside shrub made from three small billows. */
-function paintShrub(ctx: Ctx, rng: Rng, x: number, y: number, r: number, dark = false) {
+export function paintShrub(ctx: Ctx, rng: Rng, x: number, y: number, r: number, dark = false) {
   ctx.fillStyle = "rgba(18, 40, 30, 0.3)";
   ctx.beginPath();
   ctx.ellipse(x + r * 0.12, y + r * 0.08, r * 1.05, r * 0.26, 0, 0, Math.PI * 2);
@@ -2361,7 +2361,7 @@ function paintTrack(ctx: Ctx, rng: Rng) {
 /*  Foreground meadow                                                  */
 /* ------------------------------------------------------------------ */
 
-function paintFlower(ctx: Ctx, rng: Rng, x: number, y: number, size: number, color: string) {
+export function paintFlower(ctx: Ctx, rng: Rng, x: number, y: number, size: number, color: string) {
   const stemLen = size * 2.5;
   blade(ctx, x, y + stemLen, stemLen, range(rng, 0, 7), pick(rng, ["#2f6647", "#3d7a52", "#4c8a5b"]), range(rng, 1.3, 2), 0.9);
   // small leaves on the stem
@@ -2412,7 +2412,7 @@ function paintFlower(ctx: Ctx, rng: Rng, x: number, y: number, size: number, col
 }
 
 /** A fan-shaped grass tuft: back blades darker and shorter, front blades longer with a sunlit tip. */
-function paintGrassTuft(
+export function paintGrassTuft(
   ctx: Ctx,
   rng: Rng,
   x: number,
@@ -2458,7 +2458,7 @@ function paintGrassTuft(
   }
 }
 
-function paintRock(ctx: Ctx, rng: Rng, x: number, y: number, r: number) {
+export function paintRock(ctx: Ctx, rng: Rng, x: number, y: number, r: number) {
   ctx.fillStyle = "rgba(18, 40, 30, 0.4)";
   ctx.beginPath();
   ctx.ellipse(x + r * 0.25, y + r * 0.35, r * 1.25, r * 0.42, 0, 0, Math.PI * 2);

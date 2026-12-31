@@ -1,5 +1,3 @@
-import type { SceneProps } from "@/components/art/scenes";
-
 export type CrowConfig = {
   x: number;
   y: number;
@@ -195,7 +193,7 @@ function Crow({
  * `.hero-crow`, `.hero-flutter` and `.hero-puff-eyes`; the coordinates below
  * are the static fallback (reduced motion / before JS hydrates).
  */
-export function HeroOverlay({ className = "" }: SceneProps) {
+export function HeroOverlay({ className = "" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 1600 900"

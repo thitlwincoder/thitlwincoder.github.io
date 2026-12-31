@@ -1,0 +1,450 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { dab, smooth, type Ctx } from "@/components/art/paint/engine";
+import {
+  HERO_H,
+  HERO_W,
+  heroTrackY,
+  paintHeroForegroundLayer,
+  paintHeroGrade,
+  paintHeroLand,
+  paintHeroSky,
+} from "@/components/art/paint/hero";
+import { TRAIN_CHIMNEY, drawTrain, makeTrainSprite } from "@/components/art/paint/train";
+import {
+  CLOUD_H,
+  CLOUD_W,
+  FG_CHUNKS,
+  FG_W,
+  LAND_CHUNKS,
+  WORLD_H,
+  WORLD_W,
+  paintRideClouds,
+  paintRideForegroundBase,
+  paintRideForegroundChunk,
+  paintRideLandBase,
+  paintRideLandChunk,
+} from "@/components/art/paint/world";
+
+const STATION_X = 1120;
+const START_X = -520;
+const ARRIVE_DUR = 3.6;
+const CAM_MAX = WORLD_W - HERO_W;
+
+type Puff = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  life: number;
+  r: number;
+  seed: number;
+  smoke: boolean;
+};
+
+function clamp(v: number, a: number, b: number) {
+  return Math.max(a, Math.min(b, v));
+}
+
+function smooth01(a: number, b: number, x: number) {
+  if (a === b) return x >= b ? 1 : 0;
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function drawSteam(ctx: Ctx, puff: Puff, t: number) {
+  const alpha = Math.pow(1 - t, 1.25) * smooth(0, 0.12, t);
+  if (alpha <= 0.01) return;
+  const r = puff.r * (0.55 + t * 1.9);
+  const body = puff.smoke ? "#d9d5c9" : "#f8f4ea";
+  const hi = puff.smoke ? "#ece8dc" : "#fffdf6";
+  dab(ctx, puff.x, puff.y, r, body, alpha * 0.92, 1, puff.seed, 1.08);
+  dab(ctx, puff.x - r * 0.22, puff.y - r * 0.18, r * 0.62, hi, alpha * 0.7, 1, puff.seed + 1.7, 1.12);
+}
+
+function drawShadow(ctx: Ctx, x: number, y: number, angleDeg: number, alpha: number) {
+  if (alpha <= 0.01) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate((angleDeg * Math.PI) / 180);
+  ctx.scale(1, 0.075);
+  const g = ctx.createRadialGradient(0, 0, 95, 0, 0, 215);
+  g.addColorStop(0, "rgba(8, 20, 15, 0.52)");
+  g.addColorStop(0.7, "rgba(8, 20, 15, 0.34)");
+  g.addColorStop(1, "rgba(8, 20, 15, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, 215, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * 2D painted railway ride: train arrives from the left on load, then scroll
+ * drives it right along the track with horizontal multiplane parallax. Scroll
+ * progress is latched to the furthest point reached — scrolling back up never
+ * rewinds the train.
+ */
+export function HeroRide() {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [painted, setPainted] = useState(false);
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    const canvas = canvasRef.current;
+    if (!wrap || !canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const S = window.innerWidth < 768 ? 0.65 : 0.8;
+
+    let disposed = false;
+    let ready = false;
+    let arrival = reduced ? ARRIVE_DUR : 0;
+    let p = 0;
+    let maxP = 0;
+    let dirty = true;
+    let last = performance.now();
+    let roll = 0;
+    let prevTrainX = START_X;
+    let nextSpawnX = START_X + 40;
+    let burst = 0;
+    let camX = 0;
+    let trainX = STATION_X;
+    const puffs: Puff[] = [];
+    const sprite = makeTrainSprite(2);
+
+    const mkLayer = (w: number, h: number) => {
+      const c = document.createElement("canvas");
+      c.width = Math.round(w * S);
+      c.height = Math.round(h * S);
+      const g = c.getContext("2d");
+      if (g) g.setTransform(S, 0, 0, S, 0, 0);
+      return { c, g };
+    };
+    const skyL = mkLayer(HERO_W, HERO_H);
+    const cloudL = mkLayer(CLOUD_W, CLOUD_H);
+    const landL = mkLayer(WORLD_W, WORLD_H);
+    const fgL = mkLayer(FG_W, WORLD_H);
+    const gradeL = mkLayer(HERO_W, HERO_H);
+
+    const fitCanvas = () => {
+      const rect = wrap.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(rect.width * dpr));
+      const h = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      dirty = true;
+    };
+
+    const readScroll = () => {
+      const track = wrap.closest<HTMLElement>(".hero-track") ?? document.querySelector<HTMLElement>(".hero-track");
+      if (!track) return 0;
+      const top = track.getBoundingClientRect().top + window.scrollY;
+      const total = Math.max(1, track.offsetHeight - window.innerHeight);
+      return clamp((window.scrollY - top) / total, 0, 1);
+    };
+
+    const updateCopy = () => {
+      const copy = document.querySelector<HTMLElement>("[data-hero-copy]");
+      if (!copy) return;
+      const a = 1 - smooth01(0, 0.085, maxP);
+      copy.style.opacity = String(a);
+      copy.style.transform = `translate3d(0, ${(-16 * smooth01(0, 0.085, maxP)).toFixed(1)}px, 0)`;
+      copy.style.pointerEvents = a > 0.5 ? "auto" : "none";
+    };
+
+    const arrivalX = () => {
+      const t = clamp(arrival / ARRIVE_DUR, 0, 1);
+      const e = 1 - Math.pow(1 - t, 2.6);
+      return START_X + (STATION_X - START_X) * e;
+    };
+
+    const drawRegion = (layer: { c: HTMLCanvasElement }, logicalX: number) => {
+      const sx = clamp(logicalX, 0, Math.max(0, (layer.c.width / S) - HERO_W));
+      ctx.drawImage(layer.c, sx * S, 0, HERO_W * S, HERO_H * S, 0, 0, HERO_W, HERO_H);
+    };
+
+    const drawClouds = (cloudCam: number) => {
+      const off = ((cloudCam % CLOUD_W) + CLOUD_W) % CLOUD_W;
+      let srcX = off;
+      let destX = 0;
+      let remaining = HERO_W;
+      while (remaining > 0.5) {
+        const seg = Math.min(CLOUD_W - srcX, remaining);
+        ctx.drawImage(
+          cloudL.c,
+          srcX * S,
+          0,
+          seg * S,
+          CLOUD_H * S,
+          destX,
+          0,
+          seg,
+          CLOUD_H,
+        );
+        destX += seg;
+        remaining -= seg;
+        srcX = 0;
+      }
+    };
+
+    const render = () => {
+      if (!skyL.g || !landL.g || !fgL.g || !cloudL.g || !gradeL.g) return;
+      const cw = canvas.width;
+      const ch = canvas.height;
+      if (!cw || !ch) return;
+      const scale = Math.max(cw / HERO_W, ch / HERO_H);
+      const portrait = cw / ch < 0.8;
+      const ox = (cw - HERO_W * scale) * (portrait ? 0.82 : 0.9);
+      const oy = (ch - HERO_H * scale) * 0.5;
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.fillStyle = "#cfe0ea";
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.setTransform(scale, 0, 0, scale, ox, oy);
+
+      ctx.drawImage(skyL.c, 0, 0, HERO_W, HERO_H);
+      drawClouds(camX * 0.12);
+      drawRegion(landL, camX);
+
+      // train + contact shadow + steam (drawn on the land plane)
+      const viewTrainX = trainX - camX;
+      const ty = heroTrackY(trainX);
+      const dy = heroTrackY(trainX + 6) - heroTrackY(trainX - 6);
+      const angle = (Math.atan2(dy, 12) * 180) / Math.PI;
+      for (const f of puffs) {
+        drawSteam(ctx, { ...f, x: f.x - camX }, f.age / f.life);
+      }
+      drawShadow(ctx, viewTrainX + 4, ty + 5.5, angle, 0.95);
+      drawTrain(ctx, sprite, viewTrainX, ty - 1.6, angle, 1, roll);
+
+      drawRegion(fgL, clamp(camX * 1.22, 0, FG_W - HERO_W));
+      ctx.drawImage(gradeL.c, 0, 0, HERO_W, HERO_H);
+      updateCopy();
+    };
+
+    /* ---------- idle paint jobs ---------- */
+    const jobs: (() => void)[] = [
+      () => {
+        if (skyL.g) paintHeroSky(skyL.g);
+        if (cloudL.g) paintRideClouds(cloudL.g);
+        if (gradeL.g) paintHeroGrade(gradeL.g);
+      },
+      () => {
+        if (landL.g) paintRideLandBase(landL.g, true);
+      },
+      ...LAND_CHUNKS.map((_, i) => () => {
+        if (landL.g) paintRideLandChunk(landL.g, i);
+      }),
+      () => {
+        if (!landL.g) return;
+        const z = document.createElement("canvas");
+        z.width = HERO_W;
+        z.height = HERO_H;
+        const zg = z.getContext("2d");
+        if (zg) {
+          paintHeroLand(zg, { foreground: false });
+          landL.g.drawImage(z, 0, 0, HERO_W, HERO_H);
+        }
+      },
+      () => {
+        if (fgL.g) paintRideForegroundBase(fgL.g);
+      },
+      ...FG_CHUNKS.map((_, i) => () => {
+        if (fgL.g) paintRideForegroundChunk(fgL.g, i);
+      }),
+      () => {
+        if (!fgL.g) return;
+        const z = document.createElement("canvas");
+        z.width = HERO_W;
+        z.height = HERO_H;
+        const zg = z.getContext("2d");
+        if (zg) {
+          paintHeroForegroundLayer(zg);
+          fgL.g.drawImage(z, 0, 0, HERO_W, HERO_H);
+        }
+      },
+    ];
+
+    const idle = window as Window & {
+      requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let taskIndex = 0;
+    let idleId: number | undefined;
+    let timeoutId: number | undefined;
+
+    const finishSetup = () => {
+      if (disposed) return;
+      fitCanvas();
+      maxP = reduced ? 0 : readScroll();
+      if (maxP > 0.0001) arrival = ARRIVE_DUR;
+      prevTrainX = arrival >= ARRIVE_DUR ? STATION_X : START_X;
+      trainX = prevTrainX;
+      camX = 0;
+      ready = true;
+      setPainted(true);
+      dirty = true;
+      render();
+      if (!reduced) {
+        last = performance.now();
+        gsap.ticker.add(tick);
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("resize", onResize);
+      }
+    };
+
+    const onScroll = () => {
+      if (!ready) return;
+      const prog = readScroll();
+      if (prog > maxP) {
+        maxP = prog;
+        if (arrival < ARRIVE_DUR) {
+          arrival = ARRIVE_DUR;
+          nextSpawnX = STATION_X + 30;
+        }
+        dirty = true;
+      }
+    };
+    const onResize = () => {
+      fitCanvas();
+      if (ready) {
+        dirty = true;
+        render();
+      }
+    };
+
+    const ro = new ResizeObserver(() => {
+      fitCanvas();
+    });
+    ro.observe(wrap);
+
+    const spawnPuff = (tx: number) => {
+      const ty = heroTrackY(tx) - 1.6;
+      const a = (Math.atan2(heroTrackY(tx + 6) - heroTrackY(tx - 6), 12) * Math.PI) / 180;
+      const cx = tx + TRAIN_CHIMNEY.x * Math.cos(a) - TRAIN_CHIMNEY.y * Math.sin(a);
+      const cy = ty + TRAIN_CHIMNEY.x * Math.sin(a) + TRAIN_CHIMNEY.y * Math.cos(a);
+      puffs.push({
+        x: cx + (Math.random() - 0.5) * 4,
+        y: cy + (Math.random() - 0.5) * 4,
+        vx: -12 - Math.random() * 14,
+        vy: -28 - Math.random() * 16,
+        age: 0,
+        life: 2.4 + Math.random() * 1.3,
+        r: 5.2 + Math.random() * 3 + (burst === 0 ? 1.5 : 0),
+        seed: Math.random() * 6,
+        smoke: burst === 0 && Math.random() < 0.5,
+      });
+      if (burst >= 3) {
+        burst = 0;
+        nextSpawnX += 56;
+      } else {
+        burst += 1;
+        nextSpawnX += 13;
+      }
+    };
+
+    const tick = () => {
+      if (disposed || !ready) return;
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      let changed = false;
+      let moving = false;
+
+      if (arrival < ARRIVE_DUR) {
+        arrival = Math.min(ARRIVE_DUR, arrival + dt);
+        changed = true;
+        moving = true;
+      }
+      if (p < maxP) {
+        p = Math.min(maxP, p + (maxP - p) * (1 - Math.exp(-dt * 7)) + 0.00003);
+        changed = true;
+        moving = true;
+      }
+      camX = arrival >= ARRIVE_DUR ? p * CAM_MAX : 0;
+      trainX = arrival < ARRIVE_DUR ? arrivalX() : STATION_X + p * CAM_MAX;
+
+      const dx = trainX - prevTrainX;
+      if (dx > 0.05 && dx < 120) roll += dx;
+      if (dx >= 120) {
+        // snapped forward (e.g. scroll during the intro): restart the steam beat here
+        nextSpawnX = trainX + 8;
+        burst = 0;
+      }
+      prevTrainX = trainX;
+      if (moving && dx > 0.02 && dx < 120 && trainX >= nextSpawnX) {
+        while (nextSpawnX <= trainX) spawnPuff(trainX);
+      }
+      if (puffs.length) {
+        changed = true;
+        for (let i = puffs.length - 1; i >= 0; i--) {
+          const f = puffs[i];
+          f.age += dt;
+          if (f.age >= f.life) {
+            puffs.splice(i, 1);
+            continue;
+          }
+          f.x += f.vx * dt;
+          f.y += f.vy * dt;
+          f.vy -= 5 * dt;
+        }
+      }
+      if (changed || dirty) {
+        render();
+        dirty = false;
+      }
+    };
+
+    if (reduced) {
+      while (taskIndex < jobs.length) jobs[taskIndex++]();
+      finishSetup();
+    } else {
+      const run = () => {
+        if (disposed) return;
+        if (taskIndex >= jobs.length) {
+          finishSetup();
+          return;
+        }
+        jobs[taskIndex++]();
+        if (idle.requestIdleCallback) idleId = idle.requestIdleCallback(run, { timeout: 400 });
+        else timeoutId = window.setTimeout(run, 40);
+      };
+      if (idle.requestIdleCallback) idleId = idle.requestIdleCallback(run, { timeout: 400 });
+      else timeoutId = window.setTimeout(run, 40);
+    }
+
+    return () => {
+      disposed = true;
+      ro.disconnect();
+      gsap.ticker.remove(tick);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      if (idleId !== undefined) idle.cancelIdleCallback?.(idleId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, []);
+
+  return (
+    <div
+      ref={wrapRef}
+      aria-hidden
+      className={`hero-2d absolute inset-0 overflow-hidden transition-opacity duration-700 ease-out ${
+        painted ? "opacity-100" : "opacity-0"
+      }`}
+    >
+      <canvas ref={canvasRef} className="hero-2d-canvas" />
+    </div>
+  );
+}
+

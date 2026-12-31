@@ -2,12 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { copy } from "@/content/copy";
 import { CROWS, CROW_PERCHES } from "@/components/art/hero-overlay";
 import { HeroArt } from "./hero-art";
 
-gsap.registerPlugin(ScrollTrigger);
 
 /** Compact hero copy: an eyebrow, a three-line headline and two links. */
 export function Hero() {
@@ -57,52 +55,6 @@ export function Hero() {
         }
       };
       window.addEventListener("pointermove", pointerHandler, { passive: true });
-
-      /* ---------- 2D multiplane scroll parallax ---------- */
-      const track = root.querySelector<HTMLElement>(".hero-track");
-      const scene = root.querySelector<HTMLElement>(".hero-scene");
-      const copy = root.querySelector<HTMLElement>("[data-hero-copy]");
-      if (track) {
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: track,
-            start: "top top",
-            end: "bottom bottom",
-            scrub: 0.6,
-          },
-        });
-        // far layers move less, near layers move fastest (all rising with scroll)
-        tl.fromTo(
-          '[data-hero-parallax="sky"]',
-          { yPercent: 0, scale: 1.01 },
-          { yPercent: 1.2, scale: 1.03, ease: "none" },
-          0,
-        )
-          .fromTo(
-            '[data-hero-parallax="clouds"]',
-            { yPercent: 0, xPercent: 0, scale: 1.02 },
-            { yPercent: -6, xPercent: -1.2, scale: 1.05, ease: "none" },
-            0,
-          )
-          .fromTo(
-            '[data-hero-parallax="land"]',
-            { yPercent: 0, xPercent: 0, scale: 1.04 },
-            { yPercent: -4, xPercent: -0.8, scale: 1.09, ease: "none" },
-            0,
-          )
-          .fromTo(
-            '[data-hero-parallax="fg"]',
-            { yPercent: 0, xPercent: 0, scale: 1.06 },
-            { yPercent: -9, xPercent: -2, scale: 1.15, ease: "none" },
-            0,
-          );
-        if (scene) {
-          tl.fromTo(scene, { yPercent: 0, scale: 1.045 }, { yPercent: -1, scale: 1.065, ease: "none" }, 0);
-        }
-        if (copy) {
-          tl.fromTo(copy, { yPercent: 0, autoAlpha: 1 }, { yPercent: -12, autoAlpha: 0, ease: "none" }, 0);
-        }
-      }
 
       /* ---------- Crows: physics-based flight (thrust, lift, glide sink, banking) ---------- */
       type Perch = [number, number];
@@ -613,7 +565,6 @@ export function Hero() {
           .to(el, { scaleY: 1, duration: 0.14, ease: "power2.out" });
       });
 
-      ScrollTrigger.refresh();
     }, root);
 
     return () => {
