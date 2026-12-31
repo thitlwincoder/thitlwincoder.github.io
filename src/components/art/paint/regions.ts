@@ -26,7 +26,7 @@ export const VIEW_W = 1600;
 export const VIEW_H = 900;
 export const VIEW_CENTER_MIN = 800;
 export const VIEW_CENTER_MAX = 6800;
-const BLEND = 220;
+const BLEND = 420;
 
 export type RegionId = "fields" | "sea" | "mountain";
 
@@ -44,9 +44,10 @@ function smoothstep(a: number, b: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
-export function regionWeights(center: number): Record<RegionId, number> {
-  const t1 = smoothstep(BOUNDS.fields.end - BLEND, BOUNDS.fields.end + BLEND, center);
-  const t2 = smoothstep(BOUNDS.sea.end - BLEND, BOUNDS.sea.end + BLEND, center);
+/** Region weights; `shift` moves a layer group's blend earlier/later for staggered fades. */
+export function regionWeights(center: number, shift = 0): Record<RegionId, number> {
+  const t1 = smoothstep(BOUNDS.fields.end - BLEND, BOUNDS.fields.end + BLEND, center + shift);
+  const t2 = smoothstep(BOUNDS.sea.end - BLEND, BOUNDS.sea.end + BLEND, center + shift);
   return { fields: 1 - t1, sea: t1 * (1 - t2), mountain: t2 };
 }
 

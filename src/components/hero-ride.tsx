@@ -23,6 +23,7 @@ import {
   VIEW_W,
   regionWeights,
   type CloudSpec,
+  type RegionId,
   type RegionSpec,
   type StripSpec,
 } from "@/components/art/paint/regions";
@@ -130,6 +131,7 @@ export function HeroRide() {
     let burst = 0;
     let camX = 0;
     let trainX = STATION_X;
+    let blendCenter = HERO_W / 2;
     let hour = getLocalHour() ?? 12;
     let drift = 0;
     let lastDriftAt = 0;
@@ -242,6 +244,7 @@ export function HeroRide() {
       clouds: (CloudSpec & { layer: Layer })[];
       strips: (StripSpec & { layer: Layer })[];
       ready: boolean;
+      presence: number;
     };
     const regions: RegionRuntime[] = REGION_SPECS.map((spec) => ({
       spec,
@@ -249,6 +252,7 @@ export function HeroRide() {
       clouds: spec.clouds.map((c) => ({ ...c, layer: mkLayer(CLOUD_W, CLOUD_H) })),
       strips: spec.strips.map((s) => ({ ...s, layer: mkLayer(s.w, s.h) })),
       ready: false,
+      presence: 0,
     }));
     const landL = mkLayer(WORLD_W, WORLD_H);
     const fgL = mkLayer(FG_W, WORLD_H);
@@ -338,39 +342,59 @@ export function HeroRide() {
       const cssScale = scale / dprScale;
       overlay.style.transform = `translate(${(ox / dprScale).toFixed(2)}px, ${(oy / dprScale).toFixed(2)}px) scale(${cssScale.toFixed(4)}) translate(${(-camX).toFixed(2)}px, 0)`;
 
-      const weights = regionWeights(camX + HERO_W / 2);
-      const active = regions.filter((r) => r.ready && weights[r.spec.id] > 0.001);
-      if (!active.length) return;
-      let total = 0;
-      for (const r of active) total += weights[r.spec.id];
-      let base = active[0];
-      for (const r of active) if (weights[r.spec.id] > weights[base.spec.id]) base = r;
+      if (reduced) blendCenter = camX + HERO_W / 2;
+      const wSky = regionWeights(blendCenter, 90);
+      const wCloud = regionWeights(blendCenter, 20);
+      const wStrip = regionWeights(blendCenter, -60);
+      // Missing weight from a region that is still painting fades into the previous present region.
+      const apportion = (w: Record<RegionId, number>) => {
+        const eff = regions.map((r) => w[r.spec.id] * r.presence);
+        for (let i = regions.length - 1; i >= 1; i--) {
+          const miss = w[regions[i].spec.id] * (1 - regions[i].presence);
+          if (miss <= 0.0001) continue;
+          let j = i - 1;
+          while (j > 0 && regions[j].presence <= 0.001) j--;
+          eff[j] += miss;
+        }
+        return eff;
+      };
+      const effSky = apportion(wSky);
+      const effCloud = apportion(wCloud);
+      const effStrip = apportion(wStrip);
+      if (effSky.reduce((s, v) => s + v, 0) <= 0.001) return;
+      const drawOrdered = (eff: number[], draw: (i: number, alpha: number) => void) => {
+        let cum = 0;
+        for (let i = 0; i < regions.length; i++) {
+          const e = eff[i];
+          if (e <= 0.001) continue;
+          cum += e;
+          draw(i, Math.min(1, e / cum));
+        }
+      };
 
-      // sky: base region opaque, fading neighbours blended over it
       ctx.globalAlpha = 1;
-      ctx.drawImage(base.sky.c, 0, 0, VIEW_W, VIEW_H);
-      for (const r of active) {
-        if (r === base) continue;
-        ctx.globalAlpha = weights[r.spec.id] / total;
-        ctx.drawImage(r.sky.c, 0, 0, VIEW_W, VIEW_H);
-      }
+      drawOrdered(effSky, (i, alpha) => {
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(regions[i].sky.c, 0, 0, VIEW_W, VIEW_H);
+      });
       ctx.globalAlpha = 1;
       drawCelestial(ctx, hour);
 
-      // region stacks: clouds + parallax strips (region-local offsets, crossfaded by weight)
       const center = Math.max(0, camX + HERO_W / 2);
-      const drawStack = (r: RegionRuntime, alpha: number) => {
+      drawOrdered(effCloud, (i, alpha) => {
+        const r = regions[i];
         const local = Math.max(0, center - r.spec.ps);
         ctx.globalAlpha = alpha;
         for (const c of r.clouds) drawWrapped(c.layer, local * c.f + drift * c.drift);
+        ctx.globalAlpha = 1;
+      });
+      drawOrdered(effStrip, (i, alpha) => {
+        const r = regions[i];
+        const local = Math.max(0, center - r.spec.ps);
+        ctx.globalAlpha = alpha;
         for (const s of r.strips) drawStrip(s.layer, s.w, s.h, s.y, local * s.f + drift * (s.drift ?? 0));
         ctx.globalAlpha = 1;
-      };
-      drawStack(base, 1);
-      for (const r of active) {
-        if (r === base) continue;
-        drawStack(r, weights[r.spec.id] / total);
-      }
+      });
       drawRegion(landL, camX);
 
       // train + contact shadow + steam (drawn on the land plane)
@@ -402,6 +426,7 @@ export function HeroRide() {
       }),
       () => {
         r.ready = true;
+        r.presence = 0;
         dirty = true;
       },
     ];
@@ -481,6 +506,8 @@ export function HeroRide() {
       prevTrainX = arrival >= ARRIVE_DUR ? STATION_X + progress * CAM_MAX : START_X;
       trainX = prevTrainX;
       camX = progress * CAM_MAX;
+      blendCenter = camX + HERO_W / 2;
+      for (const r of regions) if (r.ready) r.presence = 1;
       ready = true;
       setPainted(true);
       dirty = true;
@@ -582,6 +609,22 @@ export function HeroRide() {
       }
       camX = progress * CAM_MAX;
       trainX = arrival < ARRIVE_DUR ? arrivalX() : STATION_X + progress * CAM_MAX;
+
+      const centerNow = camX + HERO_W / 2;
+      if (Math.abs(centerNow - blendCenter) > 0.05) {
+        blendCenter += (centerNow - blendCenter) * (1 - Math.exp(-dt * 2.6));
+        if (Math.abs(centerNow - blendCenter) < 0.05) blendCenter = centerNow;
+        changed = true;
+      } else if (blendCenter !== centerNow) {
+        blendCenter = centerNow;
+        changed = true;
+      }
+      for (const r of regions) {
+        if (r.ready && r.presence < 1) {
+          r.presence = Math.min(1, r.presence + dt / 1.2);
+          changed = true;
+        }
+      }
 
       const dx = trainX - prevTrainX;
       if (Math.abs(dx) > 0.05 && Math.abs(dx) < 120) roll += dx;
