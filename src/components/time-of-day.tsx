@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 type K = {
   t: number;
@@ -153,31 +154,34 @@ export function TimeOfDay() {
           <circle cx="46" cy="52" r="30" fill="#fff6d8" mask="url(#moon-cut)" />
         </svg>
       </div>
-      {process.env.NODE_ENV !== "production" ? (
-        <div className="time-debug pointer-events-auto absolute bottom-4 right-4 z-20 flex items-center gap-3 border border-ink/20 bg-[#f4f1e8]/95 px-3 py-2 font-sans text-xs text-ink shadow-[0_12px_30px_-16px_rgba(8,20,15,0.6)] backdrop-blur">
-          <span className="font-semibold uppercase tracking-[0.14em] text-ink/70">Time</span>
-          <input
-            type="range"
-            min={0}
-            max={23.75}
-            step={0.25}
-            value={hour ?? 12}
-            aria-label="Debug local time"
-            className="h-1 w-32 cursor-pointer accent-[#2c684c]"
-            onChange={(e) => setOverride(parseFloat(e.target.value))}
-          />
-          <span className="w-10 tabular-nums">{fmt(hour ?? 12)}</span>
-          {override !== null ? (
-            <button
-              type="button"
-              onClick={() => setOverride(null)}
-              className="border border-ink/20 px-2 py-0.5 font-medium transition-colors hover:bg-ink hover:text-paper"
-            >
-              Live
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {process.env.NODE_ENV !== "production" && typeof document !== "undefined"
+        ? createPortal(
+            <div className="time-debug pointer-events-auto fixed bottom-4 right-4 z-[100] flex items-center gap-3 border border-ink/20 bg-[#f4f1e8]/95 px-3 py-2 font-sans text-xs text-ink shadow-[0_12px_30px_-16px_rgba(8,20,15,0.6)] backdrop-blur">
+              <span className="font-semibold uppercase tracking-[0.14em] text-ink/70">Time</span>
+              <input
+                type="range"
+                min={0}
+                max={23.75}
+                step={0.25}
+                value={hour ?? 12}
+                aria-label="Debug local time"
+                className="h-1 w-32 cursor-pointer accent-[#2c684c]"
+                onChange={(e) => setOverride(parseFloat(e.target.value))}
+              />
+              <span className="w-10 tabular-nums">{fmt(hour ?? 12)}</span>
+              {override !== null ? (
+                <button
+                  type="button"
+                  onClick={() => setOverride(null)}
+                  className="border border-ink/20 px-2 py-0.5 font-medium transition-colors hover:bg-ink hover:text-paper"
+                >
+                  Live
+                </button>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
