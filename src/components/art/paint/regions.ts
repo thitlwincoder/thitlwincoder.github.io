@@ -2,24 +2,14 @@ import { blade, curve, dab, mulberry, pick, range, type Ctx, type Rng } from "./
 import {
   CLOUD_H,
   CLOUD_W,
-  FOOTHILL_H,
-  FOOTHILL_Y,
-  MIST_H,
-  MIST_Y,
-  PEAK_H,
-  PEAK_Y,
-  paintAlpineFoothills,
-  paintAlpineMist,
-  paintAlpinePeaks,
   paintGhibliCirrus,
   paintGhibliCloudBank,
   paintGhibliCumulus,
-  paintGhibliSky,
   paintSky,
 } from "./backdrop";
 
 /* ------------------------------------------------------------------ */
-/*  Regions along the ride: Fields → Sea → Mountain                    */
+/*  Regions along the ride: Fields → Sea                               */
 /* ------------------------------------------------------------------ */
 
 export const VIEW_W = 1600;
@@ -28,12 +18,11 @@ export const VIEW_CENTER_MIN = 800;
 export const VIEW_CENTER_MAX = 6800;
 const BLEND = 420;
 
-export type RegionId = "fields" | "sea" | "mountain";
+export type RegionId = "fields" | "sea";
 
 const BOUNDS: Record<RegionId, { start: number; end: number; ps: number; pe: number }> = {
   fields: { start: 0, end: 2900, ps: 0, pe: 2900 + BLEND },
-  sea: { start: 2900, end: 5200, ps: 2900 - BLEND, pe: 5200 + BLEND },
-  mountain: { start: 5200, end: 7600, ps: 5200 - BLEND, pe: VIEW_CENTER_MAX },
+  sea: { start: 2900, end: 7600, ps: 2900 - BLEND, pe: VIEW_CENTER_MAX },
 };
 
 const stripW = (id: RegionId, f: number) =>
@@ -46,9 +35,8 @@ function smoothstep(a: number, b: number, x: number) {
 
 /** Region weights; `shift` moves a layer group's blend earlier/later for staggered fades. */
 export function regionWeights(center: number, shift = 0): Record<RegionId, number> {
-  const t1 = smoothstep(BOUNDS.fields.end - BLEND, BOUNDS.fields.end + BLEND, center + shift);
-  const t2 = smoothstep(BOUNDS.sea.end - BLEND, BOUNDS.sea.end + BLEND, center + shift);
-  return { fields: 1 - t1, sea: t1 * (1 - t2), mountain: t2 };
+  const t = smoothstep(BOUNDS.fields.end - BLEND, BOUNDS.fields.end + BLEND, center + shift);
+  return { fields: 1 - t, sea: t };
 }
 
 export type StripSpec = {
@@ -971,6 +959,7 @@ function paintSeaIslands(ctx: Ctx) {
     [1180, 255, 54, 403],
     [1660, 155, 32, 404],
     [1900, 110, 20, 405],
+    [2120, 125, 26, 406],
   ];
   for (const [cx, hw, ih, seed] of islands) {
     const r = mulberry(seed);
@@ -1127,6 +1116,7 @@ function paintSeaCliffs(ctx: Ctx) {
     { x0: 70, x1: 900, top: 136, seed: 431 },
     { x0: 1390, x1: 1790, top: 174, seed: 432 },
     { x0: 2040, x1: 2450, top: 186, seed: 433 },
+    { x0: 2660, x1: 2940, top: 196, seed: 434 },
   ];
   for (const hd of heads) {
     const r = mulberry(hd.seed);
@@ -1301,21 +1291,6 @@ export const REGION_SPECS: RegionSpec[] = [
       { key: "water", w: stripW("sea", 0.2), h: 176, y: 532, f: 0.2, paint: (ctx) => paintSeaWater(ctx) },
       { key: "cliffs", w: stripW("sea", 0.32), h: 370, y: 340, f: 0.32, paint: (ctx) => paintSeaCliffs(ctx) },
       { key: "ridge", w: stripW("sea", 0.42), h: 380, y: 330, f: 0.42, paint: (ctx) => paintSeaRidge(ctx) },
-    ],
-  },
-  {
-    id: "mountain",
-    ...BOUNDS.mountain,
-    paintSky: (ctx) => paintGhibliSky(ctx, VIEW_W, VIEW_H),
-    clouds: [
-      { key: "cirrus", f: 0.02, drift: 2.2, paint: (ctx) => paintGhibliCirrus(ctx) },
-      { key: "bank", f: 0.06, drift: 1.0, paint: (ctx) => paintGhibliCloudBank(ctx, "mountain") },
-      { key: "cumulus", f: 0.12, drift: 2.6, paint: (ctx) => paintGhibliCumulus(ctx, "mountain") },
-    ],
-    strips: [
-      { key: "peaks", w: stripW("mountain", 0.16), h: PEAK_H, y: PEAK_Y, f: 0.16, paint: (ctx) => paintAlpinePeaks(ctx) },
-      { key: "mist", w: stripW("mountain", 0.24), h: MIST_H, y: MIST_Y, f: 0.24, drift: 1.2, paint: (ctx) => paintAlpineMist(ctx) },
-      { key: "foot", w: stripW("mountain", 0.34), h: FOOTHILL_H, y: FOOTHILL_Y, f: 0.34, paint: (ctx) => paintAlpineFoothills(ctx) },
     ],
   },
 ];
