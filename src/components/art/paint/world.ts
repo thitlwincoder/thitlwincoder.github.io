@@ -3,9 +3,7 @@ import { paintForegroundBase, paintForegroundChunk } from "./foreground";
 import {
   HERO_W,
   heroTrackY,
-  paintFlower,
   paintGrassTuft,
-  paintShrub,
   paintTreeClump,
 } from "./hero";
 
@@ -224,53 +222,6 @@ function paintWorldTrack(ctx: Ctx, rng: Rng, x0: number, x1: number) {
 /*  Zone landmarks                                                     */
 /* ------------------------------------------------------------------ */
 
-function paintShed(ctx: Ctx, rng: Rng, x: number, y: number, w: number, h: number) {
-  // base y is the ground line; simple timber farm shed
-  const top = y - h;
-  const wood = ctx.createLinearGradient(0, top, 0, y);
-  wood.addColorStop(0, "#9a7652");
-  wood.addColorStop(1, "#6b5139");
-  ctx.fillStyle = wood;
-  ctx.fillRect(x - w / 2, top + h * 0.3, w, h * 0.7);
-  for (let i = 1; i < 9; i++) {
-    curve(ctx, [[x - w / 2 + (w * i) / 9, top + h * 0.32], [x - w / 2 + (w * i) / 9, y - 2]], "rgba(52, 36, 24, 0.35)", 1, 0.8);
-  }
-  // roof
-  ctx.fillStyle = "#8b5540";
-  ctx.beginPath();
-  ctx.moveTo(x - w / 2 - 8, top + h * 0.34);
-  ctx.lineTo(x - w * 0.28, top);
-  ctx.lineTo(x + w * 0.28, top);
-  ctx.lineTo(x + w / 2 + 8, top + h * 0.34);
-  ctx.closePath();
-  ctx.fill();
-  curve(ctx, [[x - w / 2 - 6, top + h * 0.33], [x - w * 0.28, top + 1], [x + w * 0.28, top + 1]], "#c98e6c", 2, 0.65);
-  // door + shadow
-  ctx.fillStyle = "#3d2e21";
-  ctx.fillRect(x - w * 0.1, y - h * 0.34, w * 0.2, h * 0.34);
-  ctx.fillStyle = "rgba(20, 36, 28, 0.28)";
-  ctx.beginPath();
-  ctx.ellipse(x + w * 0.18, y + 2, w * 0.62, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  for (let i = 0; i < 10; i++) dab(ctx, x + range(rng, -w / 2, w / 2), y - range(rng, 2, h * 0.7), range(rng, 3, 6), pick(rng, ["#b89368", "#5b4632"]), 0.35, 2, rng() * 3, 1.5);
-}
-
-function paintHay(ctx: Ctx, x: number, y: number, r: number) {
-  ctx.fillStyle = "rgba(30, 48, 34, 0.25)";
-  ctx.beginPath();
-  ctx.ellipse(x + 2, y + 2, r * 1.25, r * 0.3, 0, 0, Math.PI * 2);
-  ctx.fill();
-  const g = ctx.createLinearGradient(x - r, y - r, x + r, y);
-  g.addColorStop(0, "#e0c274");
-  g.addColorStop(1, "#a98342");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(x, y - r * 0.8, r, 0, Math.PI * 2);
-  ctx.fill();
-  curve(ctx, [[x - r * 0.85, y - r * 0.9], [x, y - r * 1.7], [x + r * 0.85, y - r * 0.9]], "rgba(255, 244, 208, 0.5)", 1.4, 0.8);
-  for (let k = 0; k < 4; k++) curve(ctx, [[x - r * 0.6 + k * r * 0.35, y - r * 1.6], [x - r * 0.65 + k * r * 0.35, y - r * 0.3]], "rgba(128, 94, 44, 0.35)", 1, 0.7);
-}
-
 function paintWorldPoles(ctx: Ctx) {
   // telegraph poles along the far side of the line, with sagging wires
   const xs: number[] = [];
@@ -321,166 +272,6 @@ function paintWorldPoles(ctx: Ctx) {
   ctx.restore();
 }
 
-function paintStoneBridge(ctx: Ctx, x: number, rng: Rng) {
-  const y = heroTrackY(x);
-  const w = 190;
-  const top = y - 10;
-  const bottom = y + 62;
-  // stone wall face
-  const g = ctx.createLinearGradient(0, top, 0, bottom);
-  g.addColorStop(0, "#d3c7ad");
-  g.addColorStop(0.6, "#b3a589");
-  g.addColorStop(1, "#8a7e68");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(x - w / 2, top);
-  ctx.lineTo(x + w / 2, top);
-  ctx.lineTo(x + w / 2 + 14, bottom);
-  ctx.lineTo(x - w / 2 - 14, bottom);
-  ctx.closePath();
-  ctx.fill();
-  // arch
-  ctx.fillStyle = "#243b3a";
-  ctx.beginPath();
-  ctx.moveTo(x - 46, bottom);
-  ctx.quadraticCurveTo(x - 46, bottom - 54, x, bottom - 54);
-  ctx.quadraticCurveTo(x + 46, bottom - 54, x + 46, bottom);
-  ctx.closePath();
-  ctx.fill();
-  // arch stones
-  for (let i = 0; i <= 8; i++) {
-    const a = Math.PI - (i / 8) * Math.PI;
-    const px = x + Math.cos(a) * 48;
-    const py = bottom - 54 + Math.sin(a) * 54;
-    dab(ctx, px, py, 5.2, i % 2 ? "#a79a80" : "#c5b89d", 0.9, 1, a, 1.2);
-  }
-  // stone joints
-  for (let i = 0; i < 26; i++) {
-    const sx = x + range(rng, -w / 2, w / 2);
-    const sy = range(rng, top + 4, bottom - 4);
-    if (Math.abs(sx - x) < 52 && sy > bottom - 58) continue;
-    dab(ctx, sx, sy, range(rng, 3, 6.5), pick(rng, ["#e2d7bd", "#9c9079", "#bfb298"]), range(rng, 0.4, 0.7), 1, rng() * 6, 1.3);
-  }
-  curve(ctx, [[x - w / 2, top + 2], [x + w / 2, top + 2]], "#f3e9d2", 2.2, 0.7);
-  // moss at the foot
-  for (let i = 0; i < 18; i++) {
-    dab(ctx, x + range(rng, -w / 2 - 10, w / 2 + 10), bottom - range(rng, 0, 12), range(rng, 3, 6.5), pick(rng, ["#4f8a70", "#6aa27c", "#3f7a6a"]), 0.65, 2, rng() * 3, 1.5);
-  }
-}
-
-function paintStream(ctx: Ctx, x0: number, x1: number, rng: Rng) {
-  const pts: [number, number][] = [];
-  for (let x = x0; x <= x1; x += 40) {
-    const t = (x - x0) / (x1 - x0);
-    pts.push([x, 704 + Math.sin(t * Math.PI) * 20 + Math.sin(x * 0.01) * 4]);
-  }
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  for (const [w, col, a] of [
-    [24, "#6f8f7b", 0.55],
-    [17, "#5b9cb4", 0.95],
-    [7, "#8fc4d4", 0.8],
-  ] as [number, string, number][]) {
-    ctx.globalAlpha = a;
-    ctx.strokeStyle = col;
-    ctx.lineWidth = w;
-    ctx.beginPath();
-    pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-    ctx.stroke();
-  }
-  ctx.restore();
-  // ripples + reeds
-  for (let i = 0; i < 70; i++) {
-    const t = rng();
-    const x = x0 + t * (x1 - x0);
-    const y = 704 + Math.sin(t * Math.PI) * 20 + range(rng, -6, 6);
-    curve(ctx, [[x, y], [x + range(rng, 6, 16), y + range(rng, -1, 1)]], pick(rng, ["#e9f4f4", "#bfe0e8", "#4c7f98"]), range(rng, 0.8, 1.6), range(rng, 0.4, 0.8));
-  }
-  for (let i = 0; i < 40; i++) {
-    const x = range(rng, x0, x1);
-    const y = 704 + Math.sin(((x - x0) / (x1 - x0)) * Math.PI) * 20 + 11;
-    for (let k = 0; k < 3; k++) blade(ctx, x + range(rng, -4, 4), y, range(rng, 12, 26), range(rng, -4, 6), pick(rng, ["#4f8a70", "#6aa27c", "#3f7a6a", "#7fb271"]), range(rng, 1.2, 2), 0.85);
-  }
-}
-
-function paintRoad(ctx: Ctx, rng: Rng) {
-  // winding pale road over the lofted hill in zone 3
-  const roadPts: [number, number][] = [
-    [4270, 790],
-    [4420, 748],
-    [4640, 706],
-    [4830, 664],
-    [4760, 612],
-    [4890, 566],
-    [5060, 540],
-    [5180, 512],
-  ];
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  for (const [w, col, a] of [
-    [22, "#7d8a62", 0.5],
-    [16, "#d8c79c", 0.95],
-    [5, "#efe2bd", 0.7],
-  ] as [number, string, number][]) {
-    ctx.globalAlpha = a;
-    ctx.strokeStyle = col;
-    ctx.lineWidth = w;
-    ctx.beginPath();
-    roadPts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-    ctx.stroke();
-  }
-  ctx.restore();
-  // wheel ruts + little stones
-  for (let i = 0; i < 46; i++) {
-    const t = rng() * (roadPts.length - 1);
-    const i0 = Math.floor(t);
-    const f = t - i0;
-    const px = roadPts[i0][0] + (roadPts[Math.min(i0 + 1, roadPts.length - 1)][0] - roadPts[i0][0]) * f + range(rng, -8, 8);
-    const py = roadPts[i0][1] + (roadPts[Math.min(i0 + 1, roadPts.length - 1)][1] - roadPts[i0][1]) * f + range(rng, -4, 4);
-    dab(ctx, px, py, range(rng, 1.4, 3.2), pick(rng, ["#b9a47a", "#f4e7c6", "#8e7c5a"]), 0.55, 1, rng() * 3, 1.4);
-  }
-  // milestone posts along the road
-  for (const [mx, my] of [
-    [4500, 728],
-    [4790, 636],
-    [5020, 546],
-  ] as [number, number][]) {
-    ctx.fillStyle = "#f1e9d6";
-    ctx.beginPath();
-    ctx.roundRect(mx - 3.4, my - 17, 6.8, 17, 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(110, 96, 74, 0.55)";
-    ctx.fillRect(mx - 3.4, my - 17, 2.4, 17);
-    ctx.fillStyle = "#5c5040";
-    ctx.fillRect(mx - 2, my - 12, 4, 1.2);
-    ctx.fillRect(mx - 1.6, my - 9, 3, 3.4);
-  }
-}
-
-function paintPostBox(ctx: Ctx, x: number, y: number) {
-  // little red post box for the final halt
-  curve(ctx, [[x, y], [x, y - 16]], "#4a3828", 3.2, 0.95);
-  ctx.fillStyle = "#b9483a";
-  ctx.beginPath();
-  ctx.roundRect(x - 8, y - 40, 16, 24, 4);
-  ctx.fill();
-  ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
-  ctx.fillRect(x - 6, y - 38, 4, 19);
-  ctx.fillStyle = "#2f2420";
-  ctx.fillRect(x - 5, y - 34, 10, 2.2);
-  ctx.fillStyle = "#7e2e24";
-  ctx.beginPath();
-  ctx.ellipse(x, y - 40, 8.6, 3.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-/* ------------------------------------------------------------------ */
-/*  Land base + chunked details                                        */
-/* ------------------------------------------------------------------ */
-
-
 /** Soft drifted cloud shadows pooled over the fields. */
 function paintCloudShadows(ctx: Ctx, rng: Rng) {
   for (let i = 0; i < 18; i++) {
@@ -501,95 +292,6 @@ function paintCloudShadows(ctx: Ctx, rng: Rng) {
     ctx.arc(0, 0, rx, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-  }
-}
-
-/** Flooded rice paddies: sky-reflecting water with rows of young rice. */
-function paintPaddies(ctx: Ctx, rng: Rng) {
-  const plots: [number, number, number, number][] = [
-    [1390, 1750, 678, 742],
-    [1780, 2070, 684, 750],
-    [2290, 2660, 696, 760],
-    [5960, 6300, 676, 726],
-  ];
-  for (const [x0, x1, yTop, yBottom] of plots) {
-    ctx.save();
-    const h = yBottom - yTop;
-    const skew = range(rng, -26, 26);
-    ctx.beginPath();
-    ctx.moveTo(x0 + skew, yTop);
-    ctx.lineTo(x1 + skew, yTop);
-    ctx.lineTo(x1, yBottom);
-    ctx.lineTo(x0, yBottom);
-    ctx.closePath();
-    const wg = ctx.createLinearGradient(0, yTop, 0, yBottom);
-    wg.addColorStop(0, "#c7e4df");
-    wg.addColorStop(0.45, "#9ccdd0");
-    wg.addColorStop(1, "#6da8ae");
-    ctx.fillStyle = wg;
-    ctx.fill();
-    ctx.strokeStyle = "rgba(104, 112, 78, 0.85)";
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.clip();
-    // sky reflections + ripples
-    for (let i = 0; i < 26; i++) {
-      const rx = range(rng, x0, x1 + skew);
-      const ry = range(rng, yTop + 3, yBottom - 2);
-      curve(ctx, [[rx, ry], [rx + range(rng, 14, 46), ry + range(rng, -1, 1)]], pick(rng, ["rgba(240,248,238,0.5)", "rgba(190,224,226,0.55)", "rgba(88,142,152,0.45)"]), range(rng, 1, 2.2), 0.7);
-    }
-    // rice rows
-    for (let y = yTop + 7; y < yBottom - 3; y += 8.5) {
-      const inset = ((y - yTop) / h) * 8;
-      for (let x = x0 + 8 + inset; x < x1 - 4; x += 11) {
-        blade(ctx, x + skew * (1 - (y - yTop) / h) + range(rng, -1.5, 1.5), y, range(rng, 5, 9), range(rng, -1, 2), pick(rng, ["#5c9c5a", "#73b065", "#8bc074", "#498a55"]), range(rng, 1, 1.6), 0.9);
-      }
-    }
-    ctx.restore();
-  }
-}
-
-/** Small irrigation pond with sky reflection, lilies and reeds. */
-function paintPond(ctx: Ctx, cx: number, cy: number, rx: number, ry: number, rng: Rng) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx + 9, ry + 5, 0.05, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(196, 190, 154, 0.95)";
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx, ry, 0.05, 0, Math.PI * 2);
-  const wg = ctx.createLinearGradient(0, cy - ry, 0, cy + ry);
-  wg.addColorStop(0, "#c6e4e2");
-  wg.addColorStop(0.5, "#8bc3ca");
-  wg.addColorStop(1, "#5b9aa8");
-  ctx.fillStyle = wg;
-  ctx.fill();
-  ctx.clip();
-  for (let i = 0; i < 34; i++) {
-    const x = range(rng, cx - rx, cx + rx);
-    const y = range(rng, cy - ry, cy + ry);
-    curve(ctx, [[x, y], [x + range(rng, 10, 34), y + range(rng, -1, 1)]], pick(rng, ["rgba(246,250,238,0.55)", "rgba(196,228,228,0.5)", "rgba(74,124,138,0.45)"]), range(rng, 1, 2), 0.7);
-  }
-  // floating lily pads
-  for (let i = 0; i < 12; i++) {
-    const a = range(rng, 0, Math.PI * 2);
-    const d = range(rng, 0.2, 0.8);
-    ctx.save();
-    ctx.translate(cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d);
-    ctx.rotate(rng() * 3);
-    ctx.fillStyle = pick(rng, ["#4f8f5d", "#65a368", "#3e7b54"]);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, range(rng, 5, 9), range(rng, 3, 5.4), 0, 0.3, Math.PI * 2 - 0.2);
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.restore();
-  // reeds around the bank
-  for (let i = 0; i < 40; i++) {
-    const a = range(rng, 0, Math.PI * 2);
-    const x = cx + Math.cos(a) * (rx + range(rng, -4, 8));
-    const y = cy + Math.sin(a) * (ry + range(rng, -2, 4));
-    blade(ctx, x, y, range(rng, 12, 26), range(rng, -8, 8), pick(rng, ["#4f8a63", "#6aa274", "#3d7656", "#86b77c"]), range(rng, 1.2, 2), 0.85);
   }
 }
 
@@ -616,17 +318,6 @@ export function paintRideLandBase(ctx: Ctx, withTrack = true) {
 
   // cloud-shadow pools drifting across the fields (painted)
   paintCloudShadows(ctx, rng);
-  // flooded rice paddies + irrigation pond near the home-to-countryside transition
-  paintPaddies(ctx, rng);
-  paintPond(ctx, 2740, 716, 132, 30, rng);
-
-  // zone 2: stream + stone bridge
-  paintStream(ctx, 3020, 4260, rng);
-  paintStoneBridge(ctx, 3640, rng);
-
-  // zone 3: winding road + conifers
-  paintRoad(ctx, rng);
-
   // trees, shrubs scattered across the zones (behind the track)
   const trees: [number, number, number, boolean][] = [
     [1700, 632, 30, true],
@@ -649,7 +340,9 @@ export function paintRideLandBase(ctx: Ctx, withTrack = true) {
     [7060, 612, 34, false],
     [7300, 624, 26, true],
   ];
-  for (const [tx, ty, tr, dark] of trees) paintTreeClump(ctx, rng, tx, ty, tr, dark);
+  for (const [tx, ty, tr, dark] of trees) {
+    if (ty <= heroTrackY(tx)) paintTreeClump(ctx, rng, tx, ty, tr, dark);
+  }
   // conifers on the road hill
   for (const [px, py, ph] of [
     [4460, 648, 74],
@@ -660,122 +353,7 @@ export function paintRideLandBase(ctx: Ctx, withTrack = true) {
     [4700, 590, 54],
     [5340, 600, 60],
   ] as [number, number, number][]) {
-    paintPine(ctx, rng, px, py, ph);
-  }
-
-  // zone 1 village: farm shed, hay bales, fence
-  paintShed(ctx, rng, 2030, 668, 106, 60);
-  paintShed(ctx, rng, 2186, 656, 72, 42);
-  for (const [hx, hy, hr] of [
-    [1892, 664, 12],
-    [1922, 666, 11],
-    [1862, 668, 10],
-    [2286, 660, 11],
-  ] as [number, number, number][]) {
-    paintHay(ctx, hx, hy, hr);
-  }
-  // split-rail fence along the field
-  for (let x = 2330; x < 2640; x += 46) {
-    const fy = groundYAt(groundPts, x) + 12;
-    curve(ctx, [[x, fy], [x, fy - 22]], "#6d5138", 2.8, 0.95);
-  }
-  for (const off of [8, 16]) {
-    curve(
-      ctx,
-      Array.from({ length: 8 }, (_, i) => {
-        const x = 2320 + i * 44;
-        return [x, groundYAt(groundPts, x) + 12 - off] as [number, number];
-      }),
-      "#8b6a4a",
-      2.1,
-      0.9,
-    );
-  }
-
-  // zone 4 orchard: replanted small fruit trees + ladder + crates + shed
-  for (let x = 5500; x <= 6430; x += 86) {
-    const gy = groundYAt(groundPts, x) + 12;
-    paintTreeClump(ctx, rng, x + range(rng, -16, 16), gy, range(rng, 17, 24), rng() < 0.35);
-    for (let k = 0; k < 5; k++) {
-      dab(ctx, x + range(rng, -16, 16), gy - range(rng, 26, 46), range(rng, 2, 3.6), pick(rng, ["#f4a58c", "#f8d7c4", "#fff0e2"]), 0.8, 2, rng() * 3, 1.3);
-    }
-  }
-  // leaning ladder
-  ctx.save();
-  ctx.strokeStyle = "#a17b52";
-  ctx.lineCap = "round";
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.moveTo(5902, 646);
-  ctx.lineTo(5936, 586);
-  ctx.moveTo(5916, 648);
-  ctx.lineTo(5950, 588);
-  ctx.stroke();
-  ctx.lineWidth = 1.8;
-  for (let i = 0; i < 6; i++) {
-    ctx.beginPath();
-    ctx.moveTo(5904 + i * 6, 640 - i * 9.6);
-    ctx.lineTo(5918 + i * 6, 642 - i * 9.6);
-    ctx.stroke();
-  }
-  ctx.restore();
-  paintShed(ctx, rng, 6330, 660, 82, 48);
-
-  // zone 5 sunset halt: small open shelter + bench + post box + lone tree
-  {
-    const hx = 6250;
-    const gy = groundYAt(groundPts, 6250) + 6;
-    // platform
-    ctx.fillStyle = "#cfc6b3";
-    ctx.beginPath();
-    ctx.roundRect(hx - 110, gy - 4, 240, 12, 2);
-    ctx.fill();
-    ctx.fillStyle = "#a39a87";
-    ctx.fillRect(hx - 110, gy + 5, 240, 4);
-    // posts + shallow roof
-    for (const px of [hx - 70, hx + 64]) {
-      ctx.fillStyle = "#e7e0cf";
-      ctx.fillRect(px - 3.5, gy - 54, 7, 50);
-      ctx.fillStyle = "rgba(92, 84, 70, 0.35)";
-      ctx.fillRect(px + 1, gy - 54, 3, 50);
-    }
-    ctx.fillStyle = "#8e9ca0";
-    ctx.beginPath();
-    ctx.moveTo(hx - 96, gy - 50);
-    ctx.lineTo(hx - 40, gy - 68);
-    ctx.lineTo(hx + 40, gy - 68);
-    ctx.lineTo(hx + 96, gy - 50);
-    ctx.lineTo(hx + 96, gy - 45);
-    ctx.lineTo(hx - 96, gy - 45);
-    ctx.closePath();
-    ctx.fill();
-    curve(ctx, [[hx - 96, gy - 50], [hx - 40, gy - 68], [hx + 40, gy - 68], [hx + 96, gy - 50]], "#eef2ea", 1.8, 0.75);
-    // bench
-    ctx.fillStyle = "#8b6a4a";
-    ctx.fillRect(hx - 34, gy - 20, 70, 4.6);
-    ctx.fillStyle = "#6d5138";
-    ctx.fillRect(hx - 28, gy - 16, 4, 12);
-    ctx.fillRect(hx + 26, gy - 16, 4, 12);
-    // hanging lamp
-    curve(ctx, [[hx, gy - 68], [hx, gy - 54]], "#4f483d", 1.4, 0.9);
-    ctx.fillStyle = "#4f483d";
-    ctx.beginPath();
-    ctx.moveTo(hx - 9, gy - 46);
-    ctx.lineTo(hx + 9, gy - 46);
-    ctx.lineTo(hx + 4, gy - 54);
-    ctx.lineTo(hx - 4, gy - 54);
-    ctx.closePath();
-    ctx.fill();
-    dab(ctx, hx, gy - 46, 4.6, "#fff1c8", 0.95, 0);
-    paintPostBox(ctx, hx + 122, gy);
-    paintTreeClump(ctx, rng, hx + 190, gy + 4, 42, false);
-  }
-
-  // more shrubs and fence posts along the fields
-  for (let x = 1760; x < WORLD_W - 120; x += 410) {
-    const gy = groundYAt(groundPts, x) + 10;
-    if (x > 5480 && x < 6460) continue; // orchard has its own
-    paintShrub(ctx, rng, x + range(rng, -40, 40), gy, range(rng, 9, 14), rng() < 0.5);
+    if (py <= heroTrackY(px)) paintPine(ctx, rng, px, py, ph);
   }
 
   if (withTrack) {
@@ -843,15 +421,6 @@ export function paintRideLandChunk(ctx: Ctx, index: number) {
     const y = heroTrackY(jx) + range(rng, 14, 22);
     const pal = rng() < 0.55 ? ["#c2dd7f", "#9bc66c", "#aed274", "#7fb067", "#6da264"] : ["#6da264", "#5c9563", "#4e8860", "#39796a"];
     paintGrassTuft(ctx, rng, jx, y, range(rng, 13, 22), Math.round(range(rng, 6, 9)), pal, rng() < 0.6);
-  }
-  // occasional wildflower drift along the line
-  if (rng() < 0.8) {
-    const cx = range(rng, x0 + 40, x1 - 40);
-    const col = pick(rng, ["#fffaf0", "#f8e28c", "#e8654f", "#f4a58c"]);
-    for (let k = 0; k < 7; k++) {
-      const fx = cx + range(rng, -52, 52);
-      paintFlower(ctx, rng, fx, heroTrackY(fx) + range(rng, 11, 18), range(rng, 2.0, 2.8), rng() < 0.8 ? col : pick(rng, ["#fffaf0", "#f8e28c", "#f4a58c"]));
-    }
   }
 }
 
