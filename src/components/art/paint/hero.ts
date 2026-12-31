@@ -9,6 +9,7 @@ import {
   type Ctx,
   type Rng,
 } from "./engine";
+import { paintForegroundBase, paintForegroundChunk } from "./foreground";
 
 export const HERO_W = 1600;
 export const HERO_H = 900;
@@ -2819,7 +2820,6 @@ export function paintHeroLand(ctx: Ctx, opts?: { foreground?: boolean }) {
 
 /** Foreground meadow on its own transparent layer (fastest 2D parallax plane). */
 export function paintHeroForegroundLayer(ctx: Ctx) {
-  ctx.clearRect(0, 0, HERO_W, HERO_H);
-  const rng = mulberry(9917);
-  paintForeground(ctx, rng);
+  paintForegroundBase(ctx, HERO_W);
+  paintForegroundChunk(ctx, -40, HERO_W + 40, 9917, 0);
 }
