@@ -109,12 +109,10 @@ export function HeroRide() {
     let disposed = false;
     let ready = false;
     let arrival = reduced ? ARRIVE_DUR : 0;
-    // scroll-pan position (reversible: scroll up pans the world back left)
-    let camP = 0;
+    // scroll-driven ride progress (reversible): the world/camera and the train
+    // move forward together on scroll down and back west/left on scroll up.
+    let progress = 0;
     let scrollTarget = 0;
-    // furthest ride progress reached (latched: the train never backs up)
-    let trainP = 0;
-    let maxP = 0;
     let dirty = true;
     let last = performance.now();
     let roll = 0;
@@ -163,9 +161,9 @@ export function HeroRide() {
     const updateCopy = () => {
       const copy = document.querySelector<HTMLElement>("[data-hero-copy]");
       if (!copy) return;
-      const a = 1 - smooth01(0, 0.085, maxP);
+      const a = 1 - smooth01(0, 0.085, progress);
       copy.style.opacity = String(a);
-      copy.style.transform = `translate3d(0, ${(-16 * smooth01(0, 0.085, maxP)).toFixed(1)}px, 0)`;
+      copy.style.transform = `translate3d(0, ${(-16 * smooth01(0, 0.085, progress)).toFixed(1)}px, 0)`;
       copy.style.pointerEvents = a > 0.5 ? "auto" : "none";
     };
 
@@ -318,13 +316,11 @@ export function HeroRide() {
       if (disposed) return;
       fitCanvas();
       scrollTarget = reduced ? 0 : readScroll();
-      camP = scrollTarget;
-      maxP = scrollTarget;
-      trainP = scrollTarget;
-      if (maxP > 0.0001) arrival = ARRIVE_DUR;
-      prevTrainX = arrival >= ARRIVE_DUR ? STATION_X + trainP * CAM_MAX : START_X;
+      progress = scrollTarget;
+      if (progress > 0.0001) arrival = ARRIVE_DUR;
+      prevTrainX = arrival >= ARRIVE_DUR ? STATION_X + progress * CAM_MAX : START_X;
       trainX = prevTrainX;
-      camX = camP * CAM_MAX;
+      camX = progress * CAM_MAX;
       ready = true;
       setPainted(true);
       dirty = true;
@@ -342,12 +338,7 @@ export function HeroRide() {
       const prog = readScroll();
       if (Math.abs(prog - scrollTarget) > 0.00001) {
         scrollTarget = prog;
-        // scroll up pans the world back left, but the train stays at its furthest point
-        dirty = true;
-      }
-      if (prog > maxP) {
-        maxP = prog;
-        if (arrival < ARRIVE_DUR) {
+        if (prog > 0 && arrival < ARRIVE_DUR) {
           arrival = ARRIVE_DUR;
           nextSpawnX = STATION_X + 30;
         }
@@ -405,30 +396,27 @@ export function HeroRide() {
         changed = true;
         moving = true;
       }
-      if (Math.abs(camP - scrollTarget) > 0.00004) {
-        camP += (scrollTarget - camP) * (1 - Math.exp(-dt * 8));
+      if (Math.abs(progress - scrollTarget) > 0.00004) {
+        progress += (scrollTarget - progress) * (1 - Math.exp(-dt * 8));
+        moving = true;
         changed = true;
-      } else if (camP !== scrollTarget) {
-        camP = scrollTarget;
-        changed = true;
-      }
-      if (trainP < maxP) {
-        trainP = Math.min(maxP, trainP + (maxP - trainP) * (1 - Math.exp(-dt * 7)) + 0.00003);
+      } else if (progress !== scrollTarget) {
+        progress = scrollTarget;
         moving = true;
         changed = true;
       }
-      camX = camP * CAM_MAX;
-      trainX = arrival < ARRIVE_DUR ? arrivalX() : STATION_X + trainP * CAM_MAX;
+      camX = progress * CAM_MAX;
+      trainX = arrival < ARRIVE_DUR ? arrivalX() : STATION_X + progress * CAM_MAX;
 
       const dx = trainX - prevTrainX;
-      if (dx > 0.05 && dx < 120) roll += dx;
+      if (Math.abs(dx) > 0.05 && Math.abs(dx) < 120) roll += dx;
       if (dx >= 120) {
         // snapped forward (e.g. scroll during the intro): restart the steam beat here
         nextSpawnX = trainX + 8;
         burst = 0;
       }
       prevTrainX = trainX;
-      if (moving && dx > 0.02 && dx < 120 && trainX >= nextSpawnX) {
+      if ((moving || arrival < ARRIVE_DUR) && dx > 0.02 && dx < 120 && trainX >= nextSpawnX) {
         while (nextSpawnX <= trainX) spawnPuff(trainX);
       }
       if (puffs.length) {
