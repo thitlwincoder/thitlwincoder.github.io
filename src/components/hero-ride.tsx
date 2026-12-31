@@ -16,6 +16,12 @@ import {
 } from "@/components/art/paint/hero";
 import { TRAIN_CHIMNEY, drawTrain, makeTrainSprite } from "@/components/art/paint/train";
 import {
+  drawAirliner,
+  drawContrail,
+  makeAirlinerSprite,
+  type ContrailPoint,
+} from "@/components/art/paint/airliner";
+import {
   CLOUD_H,
   CLOUD_W,
   REGION_SPECS,
@@ -54,6 +60,19 @@ type Puff = {
   r: number;
   seed: number;
   smoke: boolean;
+};
+
+type SkyPlane = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  dir: number;
+  scale: number;
+  life: number;
+  seed: number;
+  trail: ContrailPoint[];
+  sampleAt: number;
 };
 
 function clamp(v: number, a: number, b: number) {
@@ -136,8 +155,11 @@ export function HeroRide() {
     let drift = 0;
     let lastDriftAt = 0;
     let visible = true;
+    let plane: SkyPlane | null = null;
+    let nextPlaneAt = 0;
     const puffs: Puff[] = [];
     const sprite = makeTrainSprite(2);
+    const airlinerSprite = makeAirlinerSprite(3);
     const moonSprite = (() => {
       const c = document.createElement("canvas");
       c.width = 128;
@@ -372,6 +394,17 @@ export function HeroRide() {
 
       const center = Math.max(0, camX + HERO_W / 2);
       for (const c of sharedClouds) drawWrapped(c.layer, center * c.f + drift * c.drift);
+
+      if (plane) {
+        const bob = Math.sin(plane.life * 1.15 + plane.seed) * 2.4;
+        const py = plane.y + bob;
+        const tilt = Math.atan2(plane.vy, Math.abs(plane.vx));
+        const rot = plane.dir > 0 ? tilt : -tilt;
+        drawContrail(ctx, plane.trail, plane.x, py, plane.vx, plane.vy, plane.scale);
+        const night = hour >= 18.6 || hour <= 5.8;
+        const blink = Math.sin(plane.life * 5.6 + plane.seed) > 0.35;
+        drawAirliner(ctx, airlinerSprite, plane.x, py, plane.dir, plane.scale, rot, night, blink);
+      }
       drawOrdered(effStrip, (i, alpha) => {
         const r = regions[i];
         const local = Math.max(0, center - r.spec.ps);
@@ -489,6 +522,7 @@ export function HeroRide() {
       trainX = prevTrainX;
       camX = progress * CAM_MAX;
       blendCenter = camX + HERO_W / 2;
+      nextPlaneAt = performance.now() + 8000 + Math.random() * 6000;
       for (const r of regions) if (r.ready) r.presence = 1;
       ready = true;
       setPainted(true);
@@ -572,6 +606,41 @@ export function HeroRide() {
         if (now - lastDriftAt > 66) {
           lastDriftAt = now;
           changed = true;
+        }
+        if (!plane && now >= nextPlaneAt) {
+          const dir = Math.random() < 0.7 ? 1 : -1;
+          const dur = 16 + Math.random() * 6;
+          const speed = (HERO_W + 280) / dur;
+          plane = {
+            x: dir > 0 ? -120 : HERO_W + 120,
+            y: 105 + Math.random() * 145,
+            vx: dir * speed,
+            vy: (Math.random() - 0.5) * 10,
+            dir,
+            scale: 0.6 + Math.random() * 0.25,
+            life: 0,
+            seed: Math.random() * 10,
+            trail: [],
+            sampleAt: 0,
+          };
+          changed = true;
+        }
+        if (plane) {
+          plane.life += dt;
+          plane.x += plane.vx * dt;
+          plane.y = clamp(plane.y + plane.vy * dt, 78, 300);
+          plane.sampleAt += dt;
+          if (plane.sampleAt >= 0.07) {
+            plane.sampleAt = 0;
+            plane.trail.push({ x: plane.x, y: plane.y, age: 0 });
+          }
+          for (const pt of plane.trail) pt.age += dt;
+          while (plane.trail.length && plane.trail[0].age > 3.2) plane.trail.shift();
+          changed = true;
+          if ((plane.dir > 0 && plane.x > HERO_W + 160) || (plane.dir < 0 && plane.x < -160)) {
+            plane = null;
+            nextPlaneAt = now + 28000 + Math.random() * 27000;
+          }
         }
       }
 
