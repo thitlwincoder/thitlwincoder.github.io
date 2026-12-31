@@ -45,7 +45,7 @@ import {
   paintRideLandChunk,
 } from "@/components/art/paint/world";
 
-const STATION_X = 1120;
+const CENTER_X = HERO_W / 2;
 const START_X = -520;
 const ARRIVE_DUR = 3.6;
 const CAM_MAX = WORLD_W - HERO_W;
@@ -149,7 +149,7 @@ export function HeroRide() {
     let nextSpawnX = START_X + 40;
     let burst = 0;
     let camX = 0;
-    let trainX = STATION_X;
+    let trainX = CENTER_X;
     let blendCenter = HERO_W / 2;
     let hour = getLocalHour() ?? 12;
     let drift = 0;
@@ -310,14 +310,9 @@ export function HeroRide() {
     const arrivalX = () => {
       const t = clamp(arrival / ARRIVE_DUR, 0, 1);
       const e = 1 - Math.pow(1 - t, 2.6);
-      return START_X + (STATION_X - START_X) * e;
+      return START_X + (CENTER_X - START_X) * e;
     };
 
-    // While riding, ease the train from the station to the horizontal centre of the view.
-    const rideTrainX = (prog: number, cam: number) => {
-      const mix = smooth01(0, 0.035, prog);
-      return cam + STATION_X + (HERO_W / 2 - STATION_X) * mix;
-    };
 
     const drawRegion = (layer: { c: HTMLCanvasElement }, logicalX: number) => {
       const sx = clamp(logicalX, 0, Math.max(0, (layer.c.width / S) - HERO_W));
@@ -524,7 +519,7 @@ export function HeroRide() {
       scrollTarget = reduced ? 0 : readScroll();
       progress = scrollTarget;
       if (progress > 0.0001) arrival = ARRIVE_DUR;
-      prevTrainX = arrival >= ARRIVE_DUR ? rideTrainX(progress, progress * CAM_MAX) : START_X;
+      prevTrainX = arrival >= ARRIVE_DUR ? progress * CAM_MAX + CENTER_X : START_X;
       trainX = prevTrainX;
       camX = progress * CAM_MAX;
       blendCenter = camX + HERO_W / 2;
@@ -549,7 +544,7 @@ export function HeroRide() {
         scrollTarget = prog;
         if (prog > 0 && arrival < ARRIVE_DUR) {
           arrival = ARRIVE_DUR;
-          nextSpawnX = STATION_X + 30;
+          nextSpawnX = CENTER_X + 30;
         }
         dirty = true;
       }
@@ -665,7 +660,7 @@ export function HeroRide() {
         changed = true;
       }
       camX = progress * CAM_MAX;
-      trainX = arrival < ARRIVE_DUR ? arrivalX() : rideTrainX(progress, camX);
+      trainX = arrival < ARRIVE_DUR ? arrivalX() : camX + CENTER_X;
 
       const centerNow = camX + HERO_W / 2;
       if (Math.abs(centerNow - blendCenter) > 0.05) {
