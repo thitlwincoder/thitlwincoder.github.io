@@ -10,8 +10,4 @@ export const copy = {
     ] as HeadlineLine[],
     scroll: "Scroll to ride",
   },
-  footer: {
-    rights: "© 2026 Thit Lwin Soe",
-    top: "Back to top",
-  },
 } as const;

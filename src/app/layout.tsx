@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Literata, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
-import { Footer } from "@/components/footer";
 import { Grain } from "@/components/grain";
 import { site } from "@/content/site";
 
@@ -71,7 +70,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <div id="top" />
         {children}
-        <Footer />
         <Grain />
       </body>
     </html>
