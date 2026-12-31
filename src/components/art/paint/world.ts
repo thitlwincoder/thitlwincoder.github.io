@@ -771,17 +771,6 @@ export function paintRideLandBase(ctx: Ctx, withTrack = true) {
     dab(ctx, hx, gy - 46, 4.6, "#fff1c8", 0.95, 0);
     paintPostBox(ctx, hx + 122, gy);
     paintTreeClump(ctx, rng, hx + 190, gy + 4, 42, false);
-    // pale sea band on the horizon beyond the halt
-    const sea = ctx.createLinearGradient(0, 552, 0, 590);
-    sea.addColorStop(0, "rgba(150, 190, 210, 0.85)");
-    sea.addColorStop(1, "rgba(108, 156, 186, 0.85)");
-    ctx.fillStyle = sea;
-    ctx.fillRect(6040, 552, WORLD_W - 5980, 36);
-    for (let i = 0; i < 46; i++) {
-      const sx = range(rng, 6080, WORLD_W);
-      const sy = range(rng, 558, 584);
-      curve(ctx, [[sx, sy], [sx + range(rng, 8, 22), sy]], pick(rng, ["#d7ebf0", "#eaf5f6", "#7faac4"]), range(rng, 0.9, 1.5), range(rng, 0.35, 0.7));
-    }
   }
 
   // more shrubs and fence posts along the fields

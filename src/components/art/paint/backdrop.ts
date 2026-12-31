@@ -35,31 +35,22 @@ function wrapOffsets(x: number, reach: number, wrapW: number) {
 /*  Sky: vivid Ghibli azure fading to a warm luminous horizon          */
 /* ------------------------------------------------------------------ */
 
-export function paintGhibliSky(ctx: Ctx, w: number, h: number) {
+export function paintSky(
+  ctx: Ctx,
+  w: number,
+  h: number,
+  stops: [number, string][],
+  bands: string[],
+  seed: number,
+  haze: [number, string][],
+) {
   ctx.clearRect(0, 0, w, h);
   const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, "#1a5fb4");
-  g.addColorStop(0.16, "#2f7fcb");
-  g.addColorStop(0.36, "#57a3dc");
-  g.addColorStop(0.54, "#8cc4e5");
-  g.addColorStop(0.68, "#c6e1e8");
-  g.addColorStop(0.8, "#eaf0dc");
-  g.addColorStop(0.92, "#f6efd7");
-  g.addColorStop(1, "#f8e6c2");
+  for (const [at, color] of stops) g.addColorStop(at, color);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  const rng = mulberry(20260731);
-  const bands = [
-    "#1c63b7",
-    "#2f7fcb",
-    "#4b97d6",
-    "#6fb0e0",
-    "#93c6e6",
-    "#c1dfea",
-    "#e5eee0",
-    "#f4ecd4",
-  ];
+  const rng = mulberry(seed);
   for (let i = 0; i < 150; i++) {
     const y = range(rng, 0, 640);
     const band = Math.min(bands.length - 2, Math.floor((y / 640) * (bands.length - 1)));
@@ -75,14 +66,38 @@ export function paintGhibliSky(ctx: Ctx, w: number, h: number) {
       range(rng, 2.6, 5.2),
     );
   }
-  // pale haze lifting off the horizon so peaks and clouds sit in air
-  const haze = ctx.createLinearGradient(0, 380, 0, 660);
-  haze.addColorStop(0, "rgba(240,244,224,0)");
-  haze.addColorStop(0.6, "rgba(240,244,224,0.28)");
-  haze.addColorStop(1, "rgba(248,238,208,0.5)");
-  ctx.fillStyle = haze;
+  const lift = ctx.createLinearGradient(0, 380, 0, 660);
+  for (const [at, color] of haze) lift.addColorStop(at, color);
+  ctx.fillStyle = lift;
   ctx.fillRect(0, 380, w, 300);
 }
+
+export function paintGhibliSky(ctx: Ctx, w: number, h: number) {
+  paintSky(
+    ctx,
+    w,
+    h,
+    [
+      [0, "#1a5fb4"],
+      [0.16, "#2f7fcb"],
+      [0.36, "#57a3dc"],
+      [0.54, "#8cc4e5"],
+      [0.68, "#c6e1e8"],
+      [0.8, "#eaf0dc"],
+      [0.92, "#f6efd7"],
+      [1, "#f8e6c2"],
+    ],
+    ["#1c63b7", "#2f7fcb", "#4b97d6", "#6fb0e0", "#93c6e6", "#c1dfea", "#e5eee0", "#f4ecd4"],
+    20260731,
+    [
+      [0, "rgba(240,244,224,0)"],
+      [0.6, "rgba(240,244,224,0.28)"],
+      [1, "rgba(248,238,208,0.5)"],
+    ],
+  );
+}
+
+export type BackdropVariant = "mountain" | "field" | "sea";
 
 /* ------------------------------------------------------------------ */
 /*  High cirrus streaks                                                */
@@ -181,29 +196,64 @@ function paintCloudMound(
 }
 
 /** Low, pale distant cumulus sitting along the horizon. */
-export function paintGhibliCloudBank(ctx: Ctx) {
+export function paintGhibliCloudBank(ctx: Ctx, variant: BackdropVariant = "mountain") {
   ctx.clearRect(0, 0, CLOUD_W, CLOUD_H);
-  const pal = {
-    body: ["#e6eef2", "#eef4f4", "#f4f7f4"],
-    shadow: ["#b9cddd", "#c6d8e4", "#d2e0e9"],
-    hi: ["#ffffff", "#f8fbfb", "#f1f6f4"],
-  };
-  const defs: [number, number, number, number][] = [
-    [170, 520, 1.05, 51],
-    [540, 508, 0.78, 52],
-    [980, 524, 1.2, 53],
-    [1430, 512, 0.9, 54],
-    [1850, 526, 1.12, 55],
-    [2220, 510, 0.84, 56],
-    [60, 532, 0.62, 57],
-    [1230, 540, 0.52, 58],
-  ];
+  const pal =
+    variant === "field"
+      ? {
+          body: ["#eef3f2", "#f5f7f4", "#fbfaf5"],
+          shadow: ["#c4d6e2", "#d0dee7", "#d9e5eb"],
+          hi: ["#ffffff", "#fcfdf8", "#f6f8f2"],
+        }
+      : variant === "sea"
+        ? {
+            body: ["#eef2ef", "#f6f6f0", "#fcf8ee"],
+            shadow: ["#bfd2df", "#cddde7", "#d9e4e9"],
+            hi: ["#ffffff", "#fffaf0", "#fdf7e8"],
+          }
+        : {
+            body: ["#e6eef2", "#eef4f4", "#f4f7f4"],
+            shadow: ["#b9cddd", "#c6d8e4", "#d2e0e9"],
+            hi: ["#ffffff", "#f8fbfb", "#f3faf5"],
+          };
+  const defs: [number, number, number, number][] =
+    variant === "field"
+      ? [
+          [150, 532, 1.2, 151],
+          [560, 522, 1.0, 152],
+          [1000, 534, 1.34, 153],
+          [1450, 522, 1.12, 154],
+          [1880, 534, 1.28, 155],
+          [2240, 520, 1.04, 156],
+          [2380, 538, 0.86, 157],
+        ]
+      : variant === "sea"
+        ? [
+            [150, 548, 1.14, 161],
+            [580, 538, 0.96, 162],
+            [1030, 550, 1.26, 163],
+            [1470, 538, 1.06, 164],
+            [1900, 550, 1.2, 165],
+            [2270, 536, 1.0, 166],
+            [40, 554, 0.82, 167],
+          ]
+        : [
+            [170, 520, 1.05, 51],
+            [540, 508, 0.78, 52],
+            [980, 524, 1.2, 53],
+            [1430, 512, 0.9, 54],
+            [1850, 526, 1.12, 55],
+            [2220, 510, 0.84, 56],
+            [60, 532, 0.62, 57],
+            [1230, 540, 0.52, 58],
+          ];
   for (const [cx, cy, s, seed] of defs) paintCloudMound(ctx, cx, cy, s, seed, pal);
   // soft haze under the bank so it merges into the horizon
   const haze = ctx.createLinearGradient(0, 470, 0, 600);
-  haze.addColorStop(0, "rgba(236,242,238,0)");
-  haze.addColorStop(0.7, "rgba(236,242,238,0.24)");
-  haze.addColorStop(1, "rgba(236,242,238,0.46)");
+  const hz = variant === "sea" ? "244,242,230" : variant === "field" ? "242,246,238" : "236,242,238";
+  haze.addColorStop(0, `rgba(${hz},0)`);
+  haze.addColorStop(0.7, `rgba(${hz},0.24)`);
+  haze.addColorStop(1, `rgba(${hz},0.46)`);
   ctx.fillStyle = haze;
   ctx.fillRect(0, 470, CLOUD_W, 150);
 }
@@ -260,8 +310,8 @@ function paintCumulusTower(ctx: Ctx, cx: number, baseY: number, s: number, seed:
         p.x + dx + p.r * 0.16,
         p.y + p.r * 0.2,
         p.r * 1.04,
-        pick(rng, ["#8fa8c8", "#9cb3d0", "#a9bed8"]),
-        0.84,
+        pick(rng, ["#98b0cd", "#a4bad5", "#b0c4dc"]),
+        0.74,
         1,
         rng() * 6,
         1.15,
@@ -294,8 +344,8 @@ function paintCumulusTower(ctx: Ctx, cx: number, baseY: number, s: number, seed:
           p.x + dx + p.r * 0.28,
           p.y + p.r * 0.34,
           p.r * 0.52,
-          pick(rng, ["#b3c4da", "#a3b8d2", "#c0cfe1"]),
-          range(rng, 0.42, 0.7),
+          pick(rng, ["#b8c8dc", "#aac0d6", "#c4d2e3"]),
+          range(rng, 0.3, 0.52),
           1,
           rng() * 6,
           1.2,
@@ -338,16 +388,34 @@ function paintCumulusTower(ctx: Ctx, cx: number, baseY: number, s: number, seed:
 }
 
 /** Towering summer cumulus: bright crowns, blue-grey bellies, flat warm bases. */
-export function paintGhibliCumulus(ctx: Ctx) {
+export function paintGhibliCumulus(ctx: Ctx, variant: BackdropVariant = "mountain") {
   ctx.clearRect(0, 0, CLOUD_W, CLOUD_H);
-  const defs: [number, number, number, number][] = [
-    [230, 512, 0.92, 41],
-    [650, 500, 1.26, 42],
-    [1130, 510, 0.84, 43],
-    [1520, 494, 1.16, 44],
-    [1970, 512, 0.98, 45],
-    [2280, 502, 0.76, 46],
-  ];
+  const defs: [number, number, number, number][] =
+    variant === "field"
+      ? [
+          [300, 506, 1.08, 141],
+          [840, 492, 1.4, 142],
+          [1460, 504, 1.0, 143],
+          [2000, 494, 1.26, 144],
+          [2330, 510, 0.82, 145],
+        ]
+      : variant === "sea"
+        ? [
+            [260, 522, 0.66, 241],
+            [700, 514, 0.82, 242],
+            [1180, 524, 0.7, 243],
+            [1620, 512, 0.94, 244],
+            [2060, 522, 0.68, 245],
+            [2320, 514, 0.58, 246],
+          ]
+        : [
+            [230, 512, 0.92, 41],
+            [650, 500, 1.26, 42],
+            [1130, 510, 0.84, 43],
+            [1520, 494, 1.16, 44],
+            [1970, 512, 0.98, 45],
+            [2280, 502, 0.76, 46],
+          ];
   for (const [cx, baseY, s, seed] of defs) paintCumulusTower(ctx, cx, baseY, s, seed);
 }
 

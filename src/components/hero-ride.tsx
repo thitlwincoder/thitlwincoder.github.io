@@ -13,28 +13,19 @@ import {
   paintHeroForegroundLayer,
   paintHeroGrade,
   paintHeroLand,
-  paintHeroSky,
 } from "@/components/art/paint/hero";
 import { TRAIN_CHIMNEY, drawTrain, makeTrainSprite } from "@/components/art/paint/train";
 import {
-  FOOTHILL_H,
-  FOOTHILL_W,
-  FOOTHILL_Y,
-  MIST_H,
-  MIST_W,
-  MIST_Y,
-  PEAK_H,
-  PEAK_W,
-  PEAK_Y,
   CLOUD_H,
   CLOUD_W,
-  paintAlpineFoothills,
-  paintAlpineMist,
-  paintAlpinePeaks,
-  paintGhibliCirrus,
-  paintGhibliCloudBank,
-  paintGhibliCumulus,
-} from "@/components/art/paint/backdrop";
+  REGION_SPECS,
+  VIEW_H,
+  VIEW_W,
+  regionWeights,
+  type CloudSpec,
+  type RegionSpec,
+  type StripSpec,
+} from "@/components/art/paint/regions";
 import {
   FG_CHUNKS,
   FG_W,
@@ -236,7 +227,8 @@ export function HeroRide() {
       }
     };
 
-    const mkLayer = (w: number, h: number) => {
+    type Layer = { c: HTMLCanvasElement; g: CanvasRenderingContext2D | null };
+    const mkLayer = (w: number, h: number): Layer => {
       const c = document.createElement("canvas");
       c.width = Math.round(w * S);
       c.height = Math.round(h * S);
@@ -244,13 +236,20 @@ export function HeroRide() {
       if (g) g.setTransform(S, 0, 0, S, 0, 0);
       return { c, g };
     };
-    const skyL = mkLayer(HERO_W, HERO_H);
-    const cirrusL = mkLayer(CLOUD_W, CLOUD_H);
-    const bankL = mkLayer(CLOUD_W, CLOUD_H);
-    const cloudL = mkLayer(CLOUD_W, CLOUD_H);
-    const peakL = mkLayer(PEAK_W, PEAK_H);
-    const mistL = mkLayer(MIST_W, MIST_H);
-    const footL = mkLayer(FOOTHILL_W, FOOTHILL_H);
+    type RegionRuntime = {
+      spec: RegionSpec;
+      sky: Layer;
+      clouds: (CloudSpec & { layer: Layer })[];
+      strips: (StripSpec & { layer: Layer })[];
+      ready: boolean;
+    };
+    const regions: RegionRuntime[] = REGION_SPECS.map((spec) => ({
+      spec,
+      sky: mkLayer(VIEW_W, VIEW_H),
+      clouds: spec.clouds.map((c) => ({ ...c, layer: mkLayer(CLOUD_W, CLOUD_H) })),
+      strips: spec.strips.map((s) => ({ ...s, layer: mkLayer(s.w, s.h) })),
+      ready: false,
+    }));
     const landL = mkLayer(WORLD_W, WORLD_H);
     const fgL = mkLayer(FG_W, WORLD_H);
     const gradeL = mkLayer(HERO_W, HERO_H);
@@ -317,7 +316,7 @@ export function HeroRide() {
     };
 
     const render = () => {
-      if (!skyL.g || !landL.g || !fgL.g || !cloudL.g || !gradeL.g) return;
+      if (!landL.g || !fgL.g || !gradeL.g) return;
       const cw = canvas.width;
       const ch = canvas.height;
       if (!cw || !ch) return;
@@ -339,15 +338,39 @@ export function HeroRide() {
       const cssScale = scale / dprScale;
       overlay.style.transform = `translate(${(ox / dprScale).toFixed(2)}px, ${(oy / dprScale).toFixed(2)}px) scale(${cssScale.toFixed(4)}) translate(${(-camX).toFixed(2)}px, 0)`;
 
-      ctx.drawImage(skyL.c, 0, 0, HERO_W, HERO_H);
+      const weights = regionWeights(camX + HERO_W / 2);
+      const active = regions.filter((r) => r.ready && weights[r.spec.id] > 0.001);
+      if (!active.length) return;
+      let total = 0;
+      for (const r of active) total += weights[r.spec.id];
+      let base = active[0];
+      for (const r of active) if (weights[r.spec.id] > weights[base.spec.id]) base = r;
+
+      // sky: base region opaque, fading neighbours blended over it
+      ctx.globalAlpha = 1;
+      ctx.drawImage(base.sky.c, 0, 0, VIEW_W, VIEW_H);
+      for (const r of active) {
+        if (r === base) continue;
+        ctx.globalAlpha = weights[r.spec.id] / total;
+        ctx.drawImage(r.sky.c, 0, 0, VIEW_W, VIEW_H);
+      }
+      ctx.globalAlpha = 1;
       drawCelestial(ctx, hour);
-      // Ghibli backdrop: cirrus → far bank → towering cumulus → alpine peaks → mist → foothills
-      drawWrapped(cirrusL, camX * 0.02 + drift * 2.2);
-      drawWrapped(bankL, camX * 0.06 + drift * 1.0);
-      drawWrapped(cloudL, camX * 0.12 + drift * 2.6);
-      drawStrip(peakL, PEAK_W, PEAK_H, PEAK_Y, camX * 0.16);
-      drawStrip(mistL, MIST_W, MIST_H, MIST_Y, camX * 0.24 + drift * 1.2);
-      drawStrip(footL, FOOTHILL_W, FOOTHILL_H, FOOTHILL_Y, camX * 0.34);
+
+      // region stacks: clouds + parallax strips (region-local offsets, crossfaded by weight)
+      const center = Math.max(0, camX + HERO_W / 2);
+      const drawStack = (r: RegionRuntime, alpha: number) => {
+        const local = Math.max(0, center - r.spec.ps);
+        ctx.globalAlpha = alpha;
+        for (const c of r.clouds) drawWrapped(c.layer, local * c.f + drift * c.drift);
+        for (const s of r.strips) drawStrip(s.layer, s.w, s.h, s.y, local * s.f + drift * (s.drift ?? 0));
+        ctx.globalAlpha = 1;
+      };
+      drawStack(base, 1);
+      for (const r of active) {
+        if (r === base) continue;
+        drawStack(r, weights[r.spec.id] / total);
+      }
       drawRegion(landL, camX);
 
       // train + contact shadow + steam (drawn on the land plane)
@@ -367,25 +390,26 @@ export function HeroRide() {
     };
 
     /* ---------- idle paint jobs ---------- */
-    const jobs: (() => void)[] = [
+    const regionJobs = (r: RegionRuntime): (() => void)[] => [
       () => {
-        if (skyL.g) paintHeroSky(skyL.g, { sun: false });
+        if (r.sky.g) r.spec.paintSky(r.sky.g);
+      },
+      ...r.clouds.map((c) => () => {
+        if (c.layer.g) c.paint(c.layer.g);
+      }),
+      ...r.strips.map((s) => () => {
+        if (s.layer.g) s.paint(s.layer.g);
+      }),
+      () => {
+        r.ready = true;
+        dirty = true;
+      },
+    ];
+    const coreJobs: (() => void)[] = [
+      () => {
         if (gradeL.g) paintHeroGrade(gradeL.g, { sun: false });
-        if (cirrusL.g) paintGhibliCirrus(cirrusL.g);
       },
-      () => {
-        if (bankL.g) paintGhibliCloudBank(bankL.g);
-      },
-      () => {
-        if (cloudL.g) paintGhibliCumulus(cloudL.g);
-      },
-      () => {
-        if (peakL.g) paintAlpinePeaks(peakL.g);
-      },
-      () => {
-        if (mistL.g) paintAlpineMist(mistL.g);
-        if (footL.g) paintAlpineFoothills(footL.g);
-      },
+      ...regionJobs(regions[0]),
       () => {
         if (landL.g) paintRideLandBase(landL.g, true);
       },
@@ -438,7 +462,8 @@ export function HeroRide() {
         }
       },
     ];
-
+    const jobs: (() => void)[] = [...coreJobs, ...regions.slice(1).flatMap(regionJobs)];
+    const revealAt = coreJobs.length;
     const idle = window as Window & {
       requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
@@ -603,12 +628,15 @@ export function HeroRide() {
       const run = () => {
         if (disposed) return;
         if (taskIndex >= jobs.length) {
-          finishSetup();
+          if (!ready) finishSetup();
           return;
         }
         jobs[taskIndex++]();
-        if (idle.requestIdleCallback) idleId = idle.requestIdleCallback(run, { timeout: 400 });
-        else timeoutId = window.setTimeout(run, 40);
+        if (!ready && taskIndex >= revealAt) finishSetup();
+        if (taskIndex < jobs.length) {
+          if (idle.requestIdleCallback) idleId = idle.requestIdleCallback(run, { timeout: 400 });
+          else timeoutId = window.setTimeout(run, 40);
+        }
       };
       if (idle.requestIdleCallback) idleId = idle.requestIdleCallback(run, { timeout: 400 });
       else timeoutId = window.setTimeout(run, 40);
