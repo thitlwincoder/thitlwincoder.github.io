@@ -1,4 +1,3 @@
-import { HeroOverlay } from "@/components/art/hero-overlay";
 import { HeroRide } from "@/components/hero-ride";
 import { SceneWeather } from "@/components/scene-weather";
 
@@ -8,9 +7,6 @@ export function HeroArt() {
     <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden bg-[#5ea3d6]">
       <HeroRide />
 
-      <div className="pointer-events-none absolute inset-0 z-[2]">
-        <HeroOverlay className="absolute inset-0 h-full w-full" />
-      </div>
 
       <SceneWeather mode="pollen" className="absolute inset-0 z-[3] h-full w-full" />
       <div className="art-grain z-[4]" />

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import { HeroOverlay } from "@/components/art/hero-overlay";
 import { dab, smooth, type Ctx } from "@/components/art/paint/engine";
 import {
   HERO_H,
@@ -92,12 +93,14 @@ function drawShadow(ctx: Ctx, x: number, y: number, angleDeg: number, alpha: num
 export function HeroRide() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const [painted, setPainted] = useState(false);
 
   useEffect(() => {
     const wrap = wrapRef.current;
     const canvas = canvasRef.current;
-    if (!wrap || !canvas) return;
+    const overlay = overlayRef.current;
+    if (!wrap || !canvas || !overlay) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -216,6 +219,12 @@ export function HeroRide() {
       ctx.fillStyle = "#cfe0ea";
       ctx.fillRect(0, 0, cw, ch);
       ctx.setTransform(scale, 0, 0, scale, ox, oy);
+
+      // creatures overlay lives in the 1600×900 world space and pans with the camera
+      const rect = wrap.getBoundingClientRect();
+      const dprScale = canvas.width / Math.max(1, rect.width || 1);
+      const cssScale = scale / dprScale;
+      overlay.style.transform = `translate(${(ox / dprScale).toFixed(2)}px, ${(oy / dprScale).toFixed(2)}px) scale(${cssScale.toFixed(4)}) translate(${(-camX).toFixed(2)}px, 0)`;
 
       ctx.drawImage(skyL.c, 0, 0, HERO_W, HERO_H);
       drawClouds(camX * 0.12);
@@ -463,6 +472,9 @@ export function HeroRide() {
       }`}
     >
       <canvas ref={canvasRef} className="hero-2d-canvas" />
+      <div ref={overlayRef} className="hero-world-overlay">
+        <HeroOverlay className="absolute inset-0 h-full w-full" />
+      </div>
     </div>
   );
 }
