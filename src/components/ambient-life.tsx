@@ -83,7 +83,7 @@ export function AmbientLife() {
       color: pick(["#c9a95a", "#d98f52", "#a9b867", "#e0b86a", "#b7794e"]),
       phase: rand(0, TAU),
     }));
-    const butterflies: Butterfly[] = Array.from({ length: 7 }, () => {
+    const butterflies: Butterfly[] = Array.from({ length: 26 }, () => {
       const palette: [string, string][] = [
         ["#f8e08a", "#fff4c4"],
         ["#fffdf4", "#f3efdc"],
@@ -93,7 +93,7 @@ export function AmbientLife() {
       ];
       const [color, inner] = pick(palette);
       return {
-        hx: rand(100, 1500),
+        hx: rand(120, 8800),
         hy: rand(610, 800),
         rx: rand(45, 120),
         ry: rand(16, 42),
@@ -106,15 +106,15 @@ export function AmbientLife() {
         flap: rand(11, 16),
       };
     });
-    const bees: Bee[] = Array.from({ length: 6 }, () => ({
-      x: rand(80, 1520),
+    const bees: Bee[] = Array.from({ length: 20 }, () => ({
+      x: rand(100, 8800),
       y: rand(630, 790),
       phase: rand(0, TAU),
       r: rand(22, 58),
       size: rand(1.7, 2.7),
     }));
-    const dragonflies: Dragonfly[] = Array.from({ length: 2 }, () => ({
-      x: rand(250, 1350),
+    const dragonflies: Dragonfly[] = Array.from({ length: 7 }, () => ({
+      x: rand(200, 8750),
       y: rand(620, 770),
       phase: rand(0, TAU),
       size: rand(4.5, 6),
@@ -347,7 +347,9 @@ export function AmbientLife() {
       // --- live butterflies in the meadow ---
       if (critter > 0.02) {
         for (const b of butterflies) {
-          const x = b.hx + Math.sin(t * b.w1 + b.phase) * b.rx + Math.sin(t * b.w2 + b.phase * 2) * 13;
+          const x =
+            b.hx + Math.sin(t * b.w1 + b.phase) * b.rx + Math.sin(t * b.w2 + b.phase * 2) * 13 - camX * 1.22;
+          if (x < -90 || x > W + 90) continue;
           const y = b.hy + Math.sin(t * b.w1 * 1.3 + b.phase * 1.4) * b.ry + Math.sin(t * 1.1 + b.phase) * 6;
           const flap = 0.24 + 0.76 * Math.abs(Math.sin(t * b.flap + b.phase));
           const tilt = Math.sin(t * 0.9 + b.phase) * 0.32;
@@ -375,7 +377,8 @@ export function AmbientLife() {
 
         // --- bees hovering around the flowers ---
         for (const b of bees) {
-          const x = b.x + Math.sin(t * 1.6 + b.phase) * b.r + Math.sin(t * 4.7 + b.phase) * 5;
+          const x = b.x + Math.sin(t * 1.6 + b.phase) * b.r + Math.sin(t * 4.7 + b.phase) * 5 - camX * 1.22;
+          if (x < -50 || x > W + 50) continue;
           const y = b.y + Math.sin(t * 2.1 + b.phase * 1.6) * b.r * 0.45 + Math.cos(t * 4.1 + b.phase) * 3;
           ctx.save();
           ctx.globalAlpha = critter * 0.9;
@@ -397,7 +400,8 @@ export function AmbientLife() {
 
         // --- dragonflies darting over the meadow ---
         for (const d of dragonflies) {
-          const x = d.x + Math.sin(t * 0.55 + d.phase) * 75 + Math.sin(t * 3.6 + d.phase) * 14;
+          const x = d.x + Math.sin(t * 0.55 + d.phase) * 75 + Math.sin(t * 3.6 + d.phase) * 14 - camX * 1.22;
+          if (x < -110 || x > W + 110) continue;
           const y = d.y + Math.cos(t * 0.78 + d.phase * 1.4) * 24 + Math.sin(t * 5.2) * 5;
           ctx.save();
           ctx.globalAlpha = critter * 0.85;
