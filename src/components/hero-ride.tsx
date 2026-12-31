@@ -4,6 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { HeroOverlay } from "@/components/art/hero-overlay";
 import { AmbientLife } from "@/components/ambient-life";
+import {
+  createSeaLife,
+  drawSeaLifeSky,
+  drawSeaLifeWater,
+  updateSeaLife,
+} from "@/components/art/paint/sealife";
 import { getLocalHour, watchLocalTime } from "@/lib/local-time";
 import { setHeroScene } from "@/lib/hero-scene";
 import { dab, smooth, type Ctx } from "@/components/art/paint/engine";
@@ -147,6 +153,9 @@ export function HeroRide() {
     let visible = true;
     let plane: SkyPlane | null = null;
     let nextPlaneAt = 0;
+    let seaTime = 0;
+    let lastSeaAt = 0;
+    const seaLife = createSeaLife();
     const puffs: Puff[] = [];
     const sprite = makeTrainSprite(2);
     const airlinerSprite = makeAirlinerSprite(3);
@@ -360,7 +369,12 @@ export function HeroRide() {
         const blink = Math.sin(plane.life * 5.6 + plane.seed) > 0.35;
         drawAirliner(ctx, airlinerSprite, plane.x, py, plane.dir, plane.scale, rot, night, blink);
       }
-      for (const s of strips) drawStrip(s.layer, s.w, s.h, s.y, camX * s.f + drift * (s.drift ?? 0));
+      const coast = smooth01(2300, 3300, camX);
+      if (!reduced) drawSeaLifeSky(ctx, seaLife, seaTime, coast);
+      for (const s of strips) {
+        drawStrip(s.layer, s.w, s.h, s.y, camX * s.f + drift * (s.drift ?? 0));
+        if (s.key === "water" && !reduced) drawSeaLifeWater(ctx, seaLife, seaTime, coast, camX);
+      }
       drawRegion(landL, camX);
 
       // train + contact shadow + steam (drawn on the land plane)
@@ -598,6 +612,18 @@ export function HeroRide() {
       }
       camX = progress * CAM_MAX;
       trainX = arrival < ARRIVE_DUR ? arrivalX() : camX + CENTER_X;
+
+      if (!reduced && visible) {
+        const coastNow = smooth01(2300, 3300, camX);
+        if (coastNow > 0.01) {
+          seaTime += dt;
+          updateSeaLife(seaLife, dt, coastNow);
+          if (now - lastSeaAt > 32) {
+            lastSeaAt = now;
+            changed = true;
+          }
+        }
+      }
 
       const dx = trainX - prevTrainX;
       if (Math.abs(dx) > 0.05 && Math.abs(dx) < 120) roll += dx;
