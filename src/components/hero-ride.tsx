@@ -19,10 +19,10 @@ import {
   CLOUD_H,
   CLOUD_W,
   REGION_SPECS,
+  SHARED_BACKDROP,
   VIEW_H,
   VIEW_W,
   regionWeights,
-  type CloudSpec,
   type RegionId,
   type RegionSpec,
   type StripSpec,
@@ -240,20 +240,18 @@ export function HeroRide() {
     };
     type RegionRuntime = {
       spec: RegionSpec;
-      sky: Layer;
-      clouds: (CloudSpec & { layer: Layer })[];
       strips: (StripSpec & { layer: Layer })[];
       ready: boolean;
       presence: number;
     };
     const regions: RegionRuntime[] = REGION_SPECS.map((spec) => ({
       spec,
-      sky: mkLayer(VIEW_W, VIEW_H),
-      clouds: spec.clouds.map((c) => ({ ...c, layer: mkLayer(CLOUD_W, CLOUD_H) })),
       strips: spec.strips.map((s) => ({ ...s, layer: mkLayer(s.w, s.h) })),
       ready: false,
       presence: 0,
     }));
+    const sharedSky = mkLayer(VIEW_W, VIEW_H);
+    const sharedClouds = SHARED_BACKDROP.clouds.map((c) => ({ ...c, layer: mkLayer(CLOUD_W, CLOUD_H) }));
     const landL = mkLayer(WORLD_W, WORLD_H);
     const fgL = mkLayer(FG_W, WORLD_H);
     const gradeL = mkLayer(HERO_W, HERO_H);
@@ -343,8 +341,6 @@ export function HeroRide() {
       overlay.style.transform = `translate(${(ox / dprScale).toFixed(2)}px, ${(oy / dprScale).toFixed(2)}px) scale(${cssScale.toFixed(4)}) translate(${(-camX).toFixed(2)}px, 0)`;
 
       if (reduced) blendCenter = camX + HERO_W / 2;
-      const wSky = regionWeights(blendCenter, 90);
-      const wCloud = regionWeights(blendCenter, 20);
       const wStrip = regionWeights(blendCenter, -60);
       // Missing weight from a region that is still painting fades into the previous present region.
       const apportion = (w: Record<RegionId, number>) => {
@@ -358,10 +354,7 @@ export function HeroRide() {
         }
         return eff;
       };
-      const effSky = apportion(wSky);
-      const effCloud = apportion(wCloud);
       const effStrip = apportion(wStrip);
-      if (effSky.reduce((s, v) => s + v, 0) <= 0.001) return;
       const drawOrdered = (eff: number[], draw: (i: number, alpha: number) => void) => {
         let cum = 0;
         for (let i = 0; i < regions.length; i++) {
@@ -372,22 +365,13 @@ export function HeroRide() {
         }
       };
 
+      // One shared sky and cloud set for the whole ride; only the land strips crossfade.
       ctx.globalAlpha = 1;
-      drawOrdered(effSky, (i, alpha) => {
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(regions[i].sky.c, 0, 0, VIEW_W, VIEW_H);
-      });
-      ctx.globalAlpha = 1;
+      ctx.drawImage(sharedSky.c, 0, 0, VIEW_W, VIEW_H);
       drawCelestial(ctx, hour);
 
       const center = Math.max(0, camX + HERO_W / 2);
-      drawOrdered(effCloud, (i, alpha) => {
-        const r = regions[i];
-        const local = Math.max(0, center - r.spec.ps);
-        ctx.globalAlpha = alpha;
-        for (const c of r.clouds) drawWrapped(c.layer, local * c.f + drift * c.drift);
-        ctx.globalAlpha = 1;
-      });
+      for (const c of sharedClouds) drawWrapped(c.layer, center * c.f + drift * c.drift);
       drawOrdered(effStrip, (i, alpha) => {
         const r = regions[i];
         const local = Math.max(0, center - r.spec.ps);
@@ -415,12 +399,6 @@ export function HeroRide() {
 
     /* ---------- idle paint jobs ---------- */
     const regionJobs = (r: RegionRuntime): (() => void)[] => [
-      () => {
-        if (r.sky.g) r.spec.paintSky(r.sky.g);
-      },
-      ...r.clouds.map((c) => () => {
-        if (c.layer.g) c.paint(c.layer.g);
-      }),
       ...r.strips.map((s) => () => {
         if (s.layer.g) s.paint(s.layer.g);
       }),
@@ -433,7 +411,11 @@ export function HeroRide() {
     const coreJobs: (() => void)[] = [
       () => {
         if (gradeL.g) paintHeroGrade(gradeL.g, { sun: false });
+        if (sharedSky.g) SHARED_BACKDROP.paintSky(sharedSky.g);
       },
+      ...sharedClouds.map((c) => () => {
+        if (c.layer.g) c.paint(c.layer.g);
+      }),
       ...regionJobs(regions[0]),
       () => {
         if (landL.g) paintRideLandBase(landL.g, true);

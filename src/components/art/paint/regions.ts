@@ -62,9 +62,17 @@ export type RegionSpec = {
   end: number;
   ps: number;
   pe: number;
-  paintSky: (ctx: Ctx) => void;
-  clouds: CloudSpec[];
   strips: StripSpec[];
+};
+
+/** Sky and clouds are shared by every region, so the sky never swaps when the sea appears. */
+export const SHARED_BACKDROP: { paintSky: (ctx: Ctx) => void; clouds: CloudSpec[] } = {
+  paintSky: paintFieldSky,
+  clouds: [
+    { key: "cirrus", f: 0.02, drift: 2.2, paint: (ctx) => paintGhibliCirrus(ctx) },
+    { key: "bank", f: 0.06, drift: 1.0, paint: (ctx) => paintGhibliCloudBank(ctx, "field") },
+    { key: "cumulus", f: 0.12, drift: 2.6, paint: (ctx) => paintGhibliCumulus(ctx, "field") },
+  ],
 };
 
 /* ------------------------------------------------------------------ */
@@ -924,32 +932,6 @@ function paintFieldNear(ctx: Ctx) {
 /*  Sea region painter                                                 */
 /* ------------------------------------------------------------------ */
 
-function paintSeaSky(ctx: Ctx) {
-  paintSky(
-    ctx,
-    VIEW_W,
-    VIEW_H,
-    [
-      [0, "#2a72b8"],
-      [0.18, "#438fc9"],
-      [0.36, "#6aafd8"],
-      [0.52, "#96cfe0"],
-      [0.64, "#c2e3e0"],
-      [0.74, "#e6f0d8"],
-      [0.84, "#f9efcf"],
-      [0.92, "#fbe7c0"],
-      [1, "#f7dcae"],
-    ],
-    ["#2f77bc", "#438fc9", "#60a6d5", "#83c0de", "#a9d8e3", "#cfe8df", "#e9f0d6", "#f9efd2"],
-    20260802,
-    [
-      [0, "rgba(252,240,208,0)"],
-      [0.55, "rgba(252,240,208,0.25)"],
-      [1, "rgba(253,236,200,0.5)"],
-    ],
-  );
-}
-
 function paintSeaIslands(ctx: Ctx) {
   const baseY = 164;
   const islands: [number, number, number, number][] = [
@@ -1265,12 +1247,6 @@ export const REGION_SPECS: RegionSpec[] = [
   {
     id: "fields",
     ...BOUNDS.fields,
-    paintSky: paintFieldSky,
-    clouds: [
-      { key: "cirrus", f: 0.02, drift: 2.2, paint: (ctx) => paintGhibliCirrus(ctx) },
-      { key: "bank", f: 0.06, drift: 1.0, paint: (ctx) => paintGhibliCloudBank(ctx, "field") },
-      { key: "cumulus", f: 0.12, drift: 2.6, paint: (ctx) => paintGhibliCumulus(ctx, "field") },
-    ],
     strips: [
       { key: "far", w: stripW("fields", 0.16), h: 300, y: 400, f: 0.16, paint: (ctx) => paintFieldFar(ctx) },
       { key: "hamlet", w: stripW("fields", 0.21), h: 310, y: 390, f: 0.21, paint: (ctx) => paintFieldHamlet(ctx) },
@@ -1281,11 +1257,6 @@ export const REGION_SPECS: RegionSpec[] = [
   {
     id: "sea",
     ...BOUNDS.sea,
-    paintSky: paintSeaSky,
-    clouds: [
-      { key: "bank", f: 0.05, drift: 0.8, paint: (ctx) => paintGhibliCloudBank(ctx, "sea") },
-      { key: "cumulus", f: 0.1, drift: 1.8, paint: (ctx) => paintGhibliCumulus(ctx, "sea") },
-    ],
     strips: [
       { key: "islands", w: stripW("sea", 0.14), h: 200, y: 370, f: 0.14, paint: (ctx) => paintSeaIslands(ctx) },
       { key: "water", w: stripW("sea", 0.2), h: 176, y: 532, f: 0.2, paint: (ctx) => paintSeaWater(ctx) },
@@ -1294,5 +1265,4 @@ export const REGION_SPECS: RegionSpec[] = [
     ],
   },
 ];
-
 export { CLOUD_H, CLOUD_W };
