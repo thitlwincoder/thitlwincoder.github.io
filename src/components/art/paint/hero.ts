@@ -102,7 +102,7 @@ function smoothPath(ctx: Ctx, pts: Pt[]) {
 /*  Layer 1 — Sky and sun (static canvas)                              */
 /* ------------------------------------------------------------------ */
 
-export function paintHeroSky(ctx: Ctx) {
+export function paintHeroSky(ctx: Ctx, opts?: { sun?: boolean }) {
   const rng = mulberry(20260707);
   const g = ctx.createLinearGradient(0, 0, 0, HERO_H);
   g.addColorStop(0, "#2a6cb3");
@@ -132,23 +132,25 @@ export function paintHeroSky(ctx: Ctx) {
     );
   }
 
-  const glow = ctx.createRadialGradient(SUN.x, SUN.y, 0, SUN.x, SUN.y, 470);
-  glow.addColorStop(0, "rgba(255,251,231,0.98)");
-  glow.addColorStop(0.1, "rgba(255,245,213,0.9)");
-  glow.addColorStop(0.3, "rgba(255,235,184,0.42)");
-  glow.addColorStop(0.62, "rgba(255,228,170,0.13)");
-  glow.addColorStop(1, "rgba(255,228,170,0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, 900, 760);
+  if (opts?.sun !== false) {
+    const glow = ctx.createRadialGradient(SUN.x, SUN.y, 0, SUN.x, SUN.y, 470);
+    glow.addColorStop(0, "rgba(255,251,231,0.98)");
+    glow.addColorStop(0.1, "rgba(255,245,213,0.9)");
+    glow.addColorStop(0.3, "rgba(255,235,184,0.42)");
+    glow.addColorStop(0.62, "rgba(255,228,170,0.13)");
+    glow.addColorStop(1, "rgba(255,228,170,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 900, 760);
 
-  const core = ctx.createRadialGradient(SUN.x, SUN.y, 0, SUN.x, SUN.y, 56);
-  core.addColorStop(0, "rgba(255,255,248,1)");
-  core.addColorStop(0.62, "rgba(255,248,224,0.95)");
-  core.addColorStop(1, "rgba(255,246,214,0)");
-  ctx.fillStyle = core;
-  ctx.beginPath();
-  ctx.arc(SUN.x, SUN.y, 56, 0, Math.PI * 2);
-  ctx.fill();
+    const core = ctx.createRadialGradient(SUN.x, SUN.y, 0, SUN.x, SUN.y, 56);
+    core.addColorStop(0, "rgba(255,255,248,1)");
+    core.addColorStop(0.62, "rgba(255,248,224,0.95)");
+    core.addColorStop(1, "rgba(255,246,214,0)");
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(SUN.x, SUN.y, 56, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -2776,7 +2778,8 @@ function paintForeground(ctx: Ctx, rng: Rng) {
 /*  Light, colour grade and canvas tooth (applied on the land canvas)  */
 /* ------------------------------------------------------------------ */
 
-export function paintHeroGrade(ctx: Ctx) {
+export function paintHeroGrade(ctx: Ctx, opts?: { sun?: boolean }) {
+  if (opts?.sun !== false) {
   ctx.save();
   ctx.globalCompositeOperation = "screen";
   const bloom = ctx.createRadialGradient(SUN.x, SUN.y, 0, SUN.x, SUN.y, 520);
@@ -2808,6 +2811,7 @@ export function paintHeroGrade(ctx: Ctx) {
     ctx.fill();
   }
   ctx.restore();
+  }
 
   const cool = ctx.createLinearGradient(0, 0, HERO_W, HERO_H);
   cool.addColorStop(0, "rgba(20,60,90,0)");

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { getTimeOverride, setTimeOverride, watchLocalTime } from "@/lib/local-time";
 
 type K = {
   t: number;
@@ -67,38 +68,14 @@ const STARS = Array.from({ length: 64 }, (_, i) => ({
 
 /** Local-time grade: morning warm, midday bright, dusk amber, night deep blue with moon + stars. */
 export function TimeOfDay() {
-  const [liveHour, setLiveHour] = useState<number | null>(null);
-  const [override, setOverride] = useState<number | null>(null);
-  const hour = override ?? liveHour;
+  const [hour, setHour] = useState<number | null>(null);
+  const [hasOverride, setHasOverride] = useState(false);
 
   useEffect(() => {
-    const read = () => {
-      const d = new Date();
-      setLiveHour(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600);
-    };
-    const init = window.setTimeout(() => {
-      read();
-      // debug override via ?time=22.5 (works in production too)
-      try {
-        const q = new URLSearchParams(window.location.search).get("time");
-        if (q !== null) {
-          const v = parseFloat(q);
-          if (!Number.isNaN(v)) setOverride(((v % 24) + 24) % 24);
-        }
-      } catch {
-        // ignore
-      }
-    }, 0);
-    const id = window.setInterval(read, 60_000);
-    const onVis = () => {
-      if (document.visibilityState === "visible") read();
-    };
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      window.clearTimeout(init);
-      window.clearInterval(id);
-      document.removeEventListener("visibilitychange", onVis);
-    };
+    return watchLocalTime((h) => {
+      setHour(h);
+      setHasOverride(getTimeOverride() !== null);
+    });
   }, []);
 
   useEffect(() => {
@@ -112,7 +89,6 @@ export function TimeOfDay() {
 
   if (hour === null) return null;
   const g = gradeAt(hour);
-  const moonVis = Math.max(0, Math.min(1, g.moon));
   const starVis = Math.max(0, Math.min(1, g.stars));
 
   return (
@@ -140,20 +116,6 @@ export function TimeOfDay() {
           />
         ))}
       </div>
-      <div
-        className="time-moon absolute"
-        style={{ opacity: moonVis, right: "14%", top: "9%" }}
-      >
-        <svg viewBox="0 0 100 100" className="h-full w-full">
-          <defs>
-            <mask id="moon-cut">
-              <rect width="100" height="100" fill="white" />
-              <circle cx="62" cy="42" r="30" fill="black" />
-            </mask>
-          </defs>
-          <circle cx="46" cy="52" r="30" fill="#fff6d8" mask="url(#moon-cut)" />
-        </svg>
-      </div>
       {process.env.NODE_ENV !== "production" && typeof document !== "undefined"
         ? createPortal(
             <div className="time-debug pointer-events-auto fixed bottom-4 right-4 z-[100] flex items-center gap-3 border border-ink/20 bg-[#f4f1e8]/95 px-3 py-2 font-sans text-xs text-ink shadow-[0_12px_30px_-16px_rgba(8,20,15,0.6)] backdrop-blur">
@@ -166,13 +128,13 @@ export function TimeOfDay() {
                 value={hour ?? 12}
                 aria-label="Debug local time"
                 className="h-1 w-32 cursor-pointer accent-[#2c684c]"
-                onChange={(e) => setOverride(parseFloat(e.target.value))}
+                onChange={(e) => setTimeOverride(parseFloat(e.target.value))}
               />
               <span className="w-10 tabular-nums">{fmt(hour ?? 12)}</span>
-              {override !== null ? (
+              {hasOverride ? (
                 <button
                   type="button"
-                  onClick={() => setOverride(null)}
+                  onClick={() => setTimeOverride(null)}
                   className="border border-ink/20 px-2 py-0.5 font-medium transition-colors hover:bg-ink hover:text-paper"
                 >
                   Live

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { HeroOverlay } from "@/components/art/hero-overlay";
+import { getLocalHour, watchLocalTime } from "@/lib/local-time";
 import { dab, smooth, type Ctx } from "@/components/art/paint/engine";
 import {
   HERO_H,
@@ -121,8 +122,99 @@ export function HeroRide() {
     let burst = 0;
     let camX = 0;
     let trainX = STATION_X;
+    let hour = getLocalHour() ?? 12;
     const puffs: Puff[] = [];
     const sprite = makeTrainSprite(2);
+    const moonSprite = (() => {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 128;
+      const g = c.getContext("2d");
+      if (g) {
+        g.fillStyle = "#fffbe8";
+        g.beginPath();
+        g.arc(64, 64, 42, 0, Math.PI * 2);
+        g.fill();
+        g.globalCompositeOperation = "destination-out";
+        g.beginPath();
+        g.arc(83, 51, 37, 0, Math.PI * 2);
+        g.fill();
+      }
+      return c;
+    })();
+
+    const drawCelestial = (g: Ctx, h: number) => {
+      const dayT = (h - 6) / 12;
+      if (dayT >= -0.08 && dayT <= 1.08) {
+        const tt = clamp(dayT, 0, 1);
+        const visible = dayT >= 0 && dayT <= 1;
+        const x = 1600 * (0.5 - 0.38 * tt);
+        const y = visible ? 440 - Math.sin(Math.PI * tt) * 330 : 440;
+        const elev = visible ? Math.sin(Math.PI * tt) : 0;
+        const edge = dayT < 0 ? clamp(1 + dayT / 0.08, 0, 1) : dayT > 1 ? clamp(1 - (dayT - 1) / 0.08, 0, 1) : 1;
+        const warmth = 1 - elev;
+        const cr = 255;
+        const cg = Math.round(250 - warmth * 55);
+        const cb = Math.round(235 - warmth * 115);
+        g.save();
+        g.globalCompositeOperation = "screen";
+        const gr = 320 + elev * 200;
+        const glow = g.createRadialGradient(x, y, 0, x, y, gr);
+        glow.addColorStop(0, `rgba(${cr},${cg},${cb},${((0.62 + elev * 0.32) * edge).toFixed(3)})`);
+        glow.addColorStop(0.25, `rgba(${cr},${cg},${cb},${(0.34 * edge).toFixed(3)})`);
+        glow.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+        g.fillStyle = glow;
+        g.fillRect(x - gr, y - gr, gr * 2, gr * 2);
+        if (visible && elev > 0.22) {
+          for (let k = 0; k < 7; k++) {
+            const ang = Math.PI * (0.16 + (0.68 * k) / 6);
+            const half = 0.028 + (k % 2) * 0.018;
+            const len = 430 + elev * 280;
+            const sg = g.createLinearGradient(x, y, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+            sg.addColorStop(0, `rgba(255,246,214,${(0.11 * elev).toFixed(3)})`);
+            sg.addColorStop(1, "rgba(255,246,214,0)");
+            g.fillStyle = sg;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.lineTo(x + Math.cos(ang - half) * len, y + Math.sin(ang - half) * len);
+            g.lineTo(x + Math.cos(ang + half) * len, y + Math.sin(ang + half) * len);
+            g.closePath();
+            g.fill();
+          }
+        }
+        g.restore();
+        if (visible) {
+          const r = 42 + warmth * 16;
+          const core = g.createRadialGradient(x, y, 0, x, y, r * 1.45);
+          core.addColorStop(0, "rgba(255,255,247,1)");
+          core.addColorStop(0.55, `rgba(${cr},${cg},${cb},0.95)`);
+          core.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+          g.fillStyle = core;
+          g.beginPath();
+          g.arc(x, y, r * 1.45, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else {
+        const mH = (h - 18.4 + 24) % 24;
+        const visible = h >= 18.4 || h <= 5.6;
+        if (visible && mH <= 11.2) {
+          const t = clamp(mH / 11.2, 0, 1);
+          const x = 1600 * (0.52 - 0.4 * t);
+          const y = 520 - Math.sin(Math.PI * t) * 330;
+          g.save();
+          g.globalCompositeOperation = "screen";
+          const halo = g.createRadialGradient(x, y, 10, x, y, 280);
+          halo.addColorStop(0, "rgba(232,240,255,0.55)");
+          halo.addColorStop(0.45, "rgba(196,216,255,0.22)");
+          halo.addColorStop(1, "rgba(190,212,255,0)");
+          g.fillStyle = halo;
+          g.fillRect(x - 280, y - 280, 560, 560);
+          g.restore();
+          const size = 132;
+          g.drawImage(moonSprite, x - size / 2, y - size / 2, size, size);
+        }
+      }
+    };
 
     const mkLayer = (w: number, h: number) => {
       const c = document.createElement("canvas");
@@ -225,6 +317,7 @@ export function HeroRide() {
       overlay.style.transform = `translate(${(ox / dprScale).toFixed(2)}px, ${(oy / dprScale).toFixed(2)}px) scale(${cssScale.toFixed(4)}) translate(${(-camX).toFixed(2)}px, 0)`;
 
       ctx.drawImage(skyL.c, 0, 0, HERO_W, HERO_H);
+      drawCelestial(ctx, hour);
       drawClouds(camX * 0.12);
       drawRegion(landL, camX);
 
@@ -247,9 +340,9 @@ export function HeroRide() {
     /* ---------- idle paint jobs ---------- */
     const jobs: (() => void)[] = [
       () => {
-        if (skyL.g) paintHeroSky(skyL.g);
+        if (skyL.g) paintHeroSky(skyL.g, { sun: false });
         if (cloudL.g) paintRideClouds(cloudL.g);
-        if (gradeL.g) paintHeroGrade(gradeL.g);
+        if (gradeL.g) paintHeroGrade(gradeL.g, { sun: false });
       },
       () => {
         if (landL.g) paintRideLandBase(landL.g, true);
@@ -439,6 +532,13 @@ export function HeroRide() {
       }
     };
 
+    const stopTime = watchLocalTime((h) => {
+      if (h === null) return;
+      hour = h;
+      dirty = true;
+      if (ready && reduced) render();
+    });
+
     if (reduced) {
       while (taskIndex < jobs.length) jobs[taskIndex++]();
       finishSetup();
@@ -459,6 +559,7 @@ export function HeroRide() {
 
     return () => {
       disposed = true;
+      stopTime();
       ro.disconnect();
       gsap.ticker.remove(tick);
       window.removeEventListener("scroll", onScroll);
