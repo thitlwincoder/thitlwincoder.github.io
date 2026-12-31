@@ -890,6 +890,178 @@ export function paintRideForegroundBase(ctx: Ctx) {
   }
 }
 
+
+/** Foreground wildflower with a stem and a couple of leaves. */
+function fgFlower(ctx: Ctx, rng: Rng, x: number, y: number, size: number, color: string) {
+  const stemLen = size * range(rng, 2.0, 3.0);
+  const lean = range(rng, -size * 0.8, size * 0.8);
+  blade(ctx, x, y, stemLen, lean, pick(rng, ["#4c8b5f", "#5d9b68", "#3f7c58"]), Math.max(1.1, size * 0.34), 0.9);
+  for (let i = 0; i < 2; i++) {
+    const t = range(rng, 0.15, 0.55);
+    blade(
+      ctx,
+      x + lean * t,
+      y - stemLen * t,
+      range(rng, 2.2, 4.2) * size * 0.6,
+      range(rng, -1, 1) * size * 1.3,
+      pick(rng, ["#5d9b68", "#6faa74", "#4c8b5f"]),
+      Math.max(1.2, size * 0.32),
+      0.85,
+    );
+  }
+  paintFlower(ctx, rng, x + lean, y - stemLen, size, color);
+}
+
+function fgFlowerDrift(ctx: Ctx, rng: Rng, cx: number, cy: number, color: string, count: number, spread: number, size: number) {
+  for (let i = 0; i < count; i++) {
+    const fx = cx + range(rng, -spread, spread);
+    const fy = Math.min(904, cy + range(rng, -8, 9));
+    const depth = smooth(760, 900, fy);
+    const sz = size * (0.8 + depth * 0.55) * range(rng, 0.82, 1.16);
+    const c = rng() < 0.8 ? color : pick(rng, ["#fffaf0", "#f8e28c", "#f4a58c", "#e8654f"]);
+    fgFlower(ctx, rng, fx, fy, sz, c);
+  }
+}
+
+/** Low broadleaf clover / ground cover patch. */
+function fgClover(ctx: Ctx, rng: Rng, cx: number, cy: number, spread: number, count: number) {
+  for (let i = 0; i < count; i++) {
+    const x = cx + range(rng, -spread, spread);
+    const y = cy + range(rng, -spread * 0.35, spread * 0.35);
+    const depth = smooth(760, 900, y);
+    const r = range(rng, 2.2, 4.2) * (0.75 + depth * 0.5);
+    for (let k = 0; k < 3; k++) {
+      const a = rng() * Math.PI * 2;
+      dab(
+        ctx,
+        x + Math.cos(a) * r * 0.55,
+        y + Math.sin(a) * r * 0.4 - r * 0.3,
+        r * 0.62,
+        pick(rng, depth < 0.45 ? ["#8fbd6c", "#7cae68", "#a6cd78", "#6aa265"] : ["#2f716f", "#3b8074", "#4c8d70", "#2b6968"]),
+        range(rng, 0.55, 0.82),
+        2,
+        rng() * 3,
+        1.4,
+      );
+    }
+    if (rng() < 0.22) {
+      dab(ctx, x, y - r * 0.7, r * 0.34, pick(rng, ["#fffaf0", "#f6e7a2", "#f4c3c8"]), 0.85, 0, 0, 1.1);
+    }
+  }
+}
+
+/** Tall pampas / reed clump with a soft sunlit plume. */
+function fgPampas(ctx: Ctx, rng: Rng, x: number, y: number, h: number) {
+  const stalks = Math.round(range(rng, 5, 8));
+  for (let i = 0; i < stalks; i++) {
+    const lean = range(rng, -h * 0.28, h * 0.36);
+    const len = h * range(rng, 0.72, 1.08);
+    const sx = x + range(rng, -8, 8);
+    const col = pick(rng, ["#5e9c68", "#4c8b5f", "#74ae70", "#3f7c58"]);
+    blade(ctx, sx, y, len, lean, col, range(rng, 1.4, 2.2), 0.92);
+    const tx = sx + lean;
+    const ty = y - len;
+    // feathery plume: overlapping cream strokes angled upward
+    for (let k = 0; k < 5; k++) {
+      const t = k / 4;
+      const px = tx - lean * 0.14 * t + range(rng, -3, 3);
+      const py = ty + t * len * 0.24 + range(rng, -2, 2);
+      dab(
+        ctx,
+        px,
+        py,
+        range(rng, 4, 7),
+        pick(rng, ["#efe4cc", "#f5ecd7", "#e7d9bc", "#f8f0dc"]),
+        range(rng, 0.5, 0.76),
+        2,
+        Math.atan2(len, lean + 0.001) + range(rng, -0.5, 0.5),
+        range(rng, 2.2, 3.4),
+      );
+    }
+  }
+  // dark base blades
+  for (let i = 0; i < 4; i++) {
+    blade(ctx, x + range(rng, -5, 5), y + range(rng, -2, 4), range(rng, 12, 22), range(rng, -4, 6), pick(rng, ["#34766f", "#3f8274", "#2c6f6e"]), range(rng, 1.6, 2.4), 0.72);
+  }
+}
+
+/** Low foreground shrub with layered leaf clusters. */
+function fgBush(ctx: Ctx, rng: Rng, x: number, y: number, r: number) {
+  // wide low shrub silhouette rather than a single round clump
+  dab(ctx, x + r * 0.15, y + r * 0.12, r * 0.9, "#225a5c", 0.34, 1, 0, 1.75);
+  for (let i = 0; i < 14; i++) {
+    const t = (i / 13) * 2 - 1;
+    const bx = x + t * r * 1.35 + range(rng, -4, 4);
+    const by = y - r * 0.32 * (1 - t * t) + range(rng, 0, r * 0.24);
+    dab(ctx, bx, by, r * range(rng, 0.32, 0.52), pick(rng, ["#2f716f", "#3b8074", "#34786f", "#28656b", "#3f8274"]), 0.88, 1, rng() * 6, 1.25);
+  }
+  for (let i = 0; i < 11; i++) {
+    const t = (i / 10) * 2 - 1;
+    const bx = x + t * r * 1.05 - r * 0.28 + range(rng, -4, 4);
+    const by = y - r * 0.52 * (1 - t * t * 0.8) + range(rng, -r * 0.12, r * 0.12);
+    dab(ctx, bx, by, r * range(rng, 0.24, 0.4), pick(rng, ["#8fbd6c", "#a6cd78", "#7cae68", "#c2dd7f"]), range(rng, 0.5, 0.78), 2, rng() * 6, 1.4);
+  }
+}
+
+/** Mossy boulder with pebbles and a few tiny flowers at its base. */
+function fgRockCluster(ctx: Ctx, rng: Rng, x: number, y: number, r: number) {
+  paintRock(ctx, rng, x, y, r);
+  paintRock(ctx, rng, x + r * 1.35, y + r * 0.42, r * range(rng, 0.42, 0.66));
+  paintRock(ctx, rng, x - r * 1.15, y + r * 0.52, r * range(rng, 0.32, 0.52));
+  for (let i = 0; i < 9; i++) {
+    dab(ctx, x + range(rng, -r * 1.7, r * 1.8), y + range(rng, r * 0.3, r * 0.95), range(rng, 1.6, 3.2), pick(rng, ["#c2bca8", "#9e9a89", "#d8d2be", "#7f8074"]), range(rng, 0.65, 0.9), 1, rng() * 6, 1.2);
+  }
+  for (let i = 0; i < 5; i++) {
+    dab(ctx, x + range(rng, -r * 1.4, r * 1.4), y + range(rng, r * 0.1, r * 0.6), range(rng, 2.8, 5), pick(rng, ["#4f8a70", "#6aa27c", "#3f7a6a", "#5d9b68"]), range(rng, 0.55, 0.82), 2, rng() * 3, 1.4);
+  }
+}
+
+/** Resting butterfly with two pairs of soft wings. */
+function fgButterfly(ctx: Ctx, rng: Rng, x: number, y: number, size: number, color: string) {
+  const tilt = range(rng, -0.5, 0.5);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  dab(ctx, -size * 0.62, -size * 0.15, size * 0.72, color, 0.92, 2, -0.5, 1.25);
+  dab(ctx, size * 0.62, -size * 0.15, size * 0.72, color, 0.92, 2, 0.5, 1.25);
+  dab(ctx, -size * 0.46, size * 0.42, size * 0.46, pick(rng, ["#fffaf0", "#f8e9c8"]), 0.85, 2, -0.3, 1.15);
+  dab(ctx, size * 0.46, size * 0.42, size * 0.46, pick(rng, ["#fffaf0", "#f8e9c8"]), 0.85, 2, 0.3, 1.15);
+  dab(ctx, 0, 0.1, size * 0.18, "#4a3b2c", 0.95, 0, 0, 2.4);
+  ctx.restore();
+}
+
+/** Weathered fallen log with moss and tiny mushrooms. */
+function fgLog(ctx: Ctx, rng: Rng, x: number, y: number, len: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(range(rng, -0.08, 0.08));
+  curve(ctx, [[-len / 2, 0], [0, 4], [len / 2, 0]], "#5e4835", 12, 0.95);
+  curve(ctx, [[-len / 2, -3], [0, 1], [len / 2, -3]], "#8a6e4e", 4.4, 0.85);
+  curve(ctx, [[-len / 2, 0.2], [0, 4.4], [len / 2, 0.2]], "#3d2f24", 3, 0.6);
+  // end rings
+  for (const ex of [-len / 2, len / 2]) {
+    ctx.fillStyle = "#a98862";
+    ctx.beginPath();
+    ctx.ellipse(ex, 0, 3.6, 6.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(93,66,44,0.65)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(ex, 0, 1.8, 3.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // moss cap and mushrooms
+  for (let i = 0; i < 9; i++) {
+    dab(ctx, range(rng, -len * 0.4, len * 0.4), range(rng, -8, -3), range(rng, 4, 8), pick(rng, ["#4f8a70", "#6aa27c", "#3f7a6a"]), range(rng, 0.55, 0.85), 2, rng() * 3, 1.6);
+  }
+  for (let i = 0; i < 3; i++) {
+    const mx = range(rng, -len * 0.28, len * 0.28);
+    dab(ctx, mx, -10, 2.4, "#f1e7d2", 0.92, 0, 0, 1.1);
+    dab(ctx, mx, -12.4, 3.4, pick(rng, ["#d97b62", "#e4a35c", "#c96755"]), 0.88, 1, 0, 1.2);
+  }
+  ctx.restore();
+}
+
 export function paintRideForegroundChunk(ctx: Ctx, index: number) {
   const chunk = FG_CHUNKS[index];
   if (!chunk) return;
@@ -929,33 +1101,76 @@ export function paintRideForegroundChunk(ctx: Ctx, index: number) {
     }
   }
   // fan tufts
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 30; i++) {
     const x = range(rng, x0, x1);
     const top = fgCrestY(x);
     const y = range(rng, top + 6, 908);
     const depth = smooth(760, 900, y);
     paintGrassTuft(ctx, rng, x, y, range(rng, 18, 32) * (0.75 + depth * 0.6), Math.round(range(rng, 6, 10)), depth < 0.4 ? farGreens : depth < 0.7 ? farGreens.slice(1).concat(nearGreens.slice(2)) : nearGreens, depth > 0.22);
   }
-  // flower drift every chunk
-  const cx = range(rng, x0 + 60, x1 - 60);
-  const col = pick(rng, ["#fffaf0", "#f8e28c", "#e8654f", "#f4a58c"]);
-  for (let k = 0; k < 8; k++) {
-    const fx = cx + range(rng, -70, 70);
-    const fy = Math.min(906, fgCrestY(fx) + range(rng, 10, 58));
-    paintFlower(ctx, rng, fx, fy, range(rng, 2.8, 4.4) * (0.85 + smooth(760, 900, fy) * 0.4), rng() < 0.8 ? col : pick(rng, ["#fffaf0", "#f8e28c", "#f4a58c"]));
+
+  // wildflower drifts: two species per chunk with stems and leaves
+  const cx1 = range(rng, x0 + 80, x1 - 80);
+  const cy1 = fgCrestY(cx1) + range(rng, 16, 46);
+  fgFlowerDrift(ctx, rng, cx1, cy1, pick(rng, ["#fffaf0", "#f8e28c", "#e8654f", "#f4a58c"]), 10, 76, 4.2);
+  const cx2 = range(rng, x0 + 80, x1 - 80);
+  const cy2 = fgCrestY(cx2) + range(rng, 34, 84);
+  fgFlowerDrift(ctx, rng, cx2, cy2, pick(rng, ["#c9a9e8", "#fffaf0", "#f8e28c", "#f4a58c", "#e8654f"]), 8, 64, 3.8);
+  // scattered blossom accents
+  for (let i = 0; i < 6; i++) {
+    const fx = range(rng, x0 + 20, x1 - 20);
+    const fy = Math.min(902, fgCrestY(fx) + range(rng, 14, 96));
+    const depth = smooth(760, 900, fy);
+    fgFlower(ctx, rng, fx, fy, range(rng, 2.6, 3.8) * (0.85 + depth * 0.5), pick(rng, ["#fffaf0", "#f8e28c", "#f4a58c", "#e8654f", "#f7d6de"]));
+  }
+  // clover / broadleaf patches
+  for (let i = 0; i < 3; i++) {
+    const gx = range(rng, x0 + 60, x1 - 60);
+    const gy = Math.min(902, fgCrestY(gx) + range(rng, 18, 92));
+    fgClover(ctx, rng, gx, gy, range(rng, 22, 42), Math.round(range(rng, 10, 18)));
+  }
+  // tall pampas / reed clumps with feathery sunlit plumes
+  for (let i = 0; i < 2; i++) {
+    const px = range(rng, x0 + 80, x1 - 80);
+    const py = Math.min(904, fgCrestY(px) + range(rng, 30, 88));
+    const depth = smooth(760, 900, py);
+    fgPampas(ctx, rng, px, py, range(rng, 42, 66) * (0.72 + depth * 0.5));
+  }
+  // low foreground shrubs framing the meadow
+  fgBush(ctx, rng, range(rng, x0 + 60, x0 + 260), Math.min(908, fgCrestY(x0 + 160) + range(rng, 44, 84)), range(rng, 20, 30));
+  if (rng() < 0.6) {
+    const bx = range(rng, x0 + 260, x1 - 80);
+    fgBush(ctx, rng, bx, Math.min(912, fgCrestY(bx) + range(rng, 58, 110)), range(rng, 16, 24));
   }
   // seed heads
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 22; i++) {
     const x = range(rng, x0, x1);
-    const y = Math.min(904, fgCrestY(x) + range(rng, 16, 90));
+    const y = Math.min(904, fgCrestY(x) + range(rng, 14, 96));
     const lean = range(rng, 1.5, 6);
-    const h = range(rng, 8, 14);
+    const h = range(rng, 8, 15);
     blade(ctx, x, y, h, lean, pick(rng, ["#c9e085", "#b6d678", "#9bc66c"]), range(rng, 0.9, 1.4), 0.6);
-    if (rng() < 0.6) dab(ctx, x + lean, y - h, range(rng, 1.2, 1.9), pick(rng, ["#f6ecd0", "#e9d9a4", "#fff6df"]), 0.8, 2, 1.15, 1.7);
+    if (rng() < 0.65) dab(ctx, x + lean, y - h, range(rng, 1.2, 1.9), pick(rng, ["#f6ecd0", "#e9d9a4", "#fff6df"]), 0.8, 2, 1.15, 1.7);
   }
-  // occasional rock
-  if (rng() < 0.55) {
-    const rx = range(rng, x0 + 60, x1 - 60);
-    paintRock(ctx, rng, rx, fgCrestY(rx) + range(rng, 30, 60), range(rng, 9, 14));
+  // mossy rock clusters with pebbles and tiny flowers
+  const rocks = rng() < 0.65 ? 2 : 1;
+  for (let i = 0; i < rocks; i++) {
+    const rx = range(rng, x0 + 70, x1 - 70);
+    const ry = Math.min(898, fgCrestY(rx) + range(rng, 28, 64));
+    fgRockCluster(ctx, rng, rx, ry, range(rng, 9, 15));
+    if (rng() < 0.6) {
+      fgFlowerDrift(ctx, rng, rx + range(rng, -26, 26), ry + range(rng, 8, 16), pick(rng, ["#fffaf0", "#f8e28c", "#f4a58c"]), 3, 18, 3.0);
+    }
+  }
+  // occasional fallen log in the lower meadow
+  if (rng() < 0.4) {
+    const lx = range(rng, x0 + 200, x1 - 200);
+    const ly = Math.min(902, fgCrestY(lx) + range(rng, 68, 100));
+    fgLog(ctx, rng, lx, ly, range(rng, 52, 82));
+  }
+  // resting butterflies near the flower drifts
+  for (let i = 0; i < 2; i++) {
+    const bx = cx1 + range(rng, -90, 90);
+    const by = Math.min(892, cy1 - range(rng, 10, 30));
+    fgButterfly(ctx, rng, bx, by, range(rng, 3.8, 5.6), pick(rng, ["#f8e08a", "#f7c9a0", "#fffaf0", "#c9d8f2", "#f4b6c2"]));
   }
 }
