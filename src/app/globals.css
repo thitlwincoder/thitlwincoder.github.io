@@ -556,6 +556,16 @@ a {
   transition: opacity 1.2s ease, background 1.2s ease;
 }
 
+.time-sky {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 200%;
+  height: 100%;
+  pointer-events: none;
+  will-change: transform;
+}
+
 .time-moon {
   width: clamp(46px, 6vw, 86px);
   aspect-ratio: 1;

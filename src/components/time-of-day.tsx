@@ -61,7 +61,7 @@ function gradeAt(hour: number) {
   };
 }
 
-const STARS = Array.from({ length: 64 }, (_, i) => ({
+const STARS = Array.from({ length: 128 }, (_, i) => ({
   left: (i * 37 + 11) % 100,
   top: (i * 17 + 3) % 56,
   size: ((i * 13) % 3) + 1,
@@ -85,6 +85,7 @@ export function TimeOfDay() {
   const [hour, setHour] = useState<number | null>(null);
   const [hasOverride, setHasOverride] = useState(false);
   const lightsRef = useRef<HTMLCanvasElement>(null);
+  const skyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return watchLocalTime((h) => {
@@ -196,7 +197,19 @@ export function TimeOfDay() {
       ctx.restore();
     };
     draw();
-    const unsub = subscribeHeroScene(() => draw());
+    // Anchor the star field to the sky world: it slides slowly as the camera rides east.
+    const moveSky = () => {
+      const el = skyRef.current;
+      if (!el) return;
+      const { camX } = getHeroScene();
+      el.style.transform = `translate3d(${((-camX * 0.07 / 3200) * 100).toFixed(4)}%, 0, 0)`;
+    };
+    moveSky();
+    const onScene = () => {
+      draw();
+      moveSky();
+    };
+    const unsub = subscribeHeroScene(onScene);
     const ro = new ResizeObserver(() => draw());
     ro.observe(cv);
     window.addEventListener("resize", draw);
@@ -221,7 +234,7 @@ export function TimeOfDay() {
         className="time-tint absolute inset-0"
         style={{ background: rgba(g.mul), mixBlendMode: "multiply" }}
       />
-      <div className="time-sky absolute inset-0" style={{ opacity: starVis }}>
+      <div ref={skyRef} className="time-sky" style={{ opacity: starVis }}>
         {STARS.map((s, i) => (
           <span
             key={i}
