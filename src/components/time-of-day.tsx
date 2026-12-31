@@ -138,61 +138,78 @@ export function TimeOfDay() {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
 
-      // ---- station / street lamps ----
-      const stationLights: [number, number, number, number][] = [
-        // worldX, worldY, halo radius, core radius
-        [1088, 553, 165, 10], // pendant lamp under the canopy
-        [971, 552, 190, 12], // street lamp by the station pole
-        [1382, 556, 145, 9], // far-side pole lamp
-      ];
-      for (const [wx, wy, hr, cr] of stationLights) {
-        const vx = wx - camX;
-        if (vx < -hr || vx > 1600 + hr) continue;
-        glow(ctx, vx, wy, hr, "255, 200, 120", 0.5 * factor);
-        glow(ctx, vx, wy, cr * 3.2, "255, 236, 178", 0.9 * factor);
-        // warm pool on the platform / ground below
-        ctx.save();
-        ctx.translate(vx, wy + 122);
-        ctx.scale(1, 0.3);
-        glow(ctx, 0, 0, 150, "255, 204, 132", 0.35 * factor);
-        ctx.restore();
-      }
-      // soft canopy underglow
-      const sxc = 1114 - camX;
-      if (sxc > -260 && sxc < 1860) {
-        ctx.save();
-        ctx.translate(sxc, 610);
-        ctx.scale(1, 0.45);
-        glow(ctx, 0, 0, 260, "255, 214, 150", 0.32 * factor);
-        ctx.restore();
-      }
-
-      // ---- tram headlamp + glowing windows ----
+      // ---- steam train: headlamp beam, glowing windows, tail lamp, ground spill ----
       const vTrain = trainX - camX;
       const ty = heroTrackY(trainX) - 1.6;
       const ang = Math.atan2(heroTrackY(trainX + 6) - heroTrackY(trainX - 6), 12);
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
-      const trainLights: [number, number, number, number][] = [
-        [190, -34, 110, 11], // headlamp
-        [-186, -54, 62, 7],
-        [-108, -54, 58, 6],
-        [-30, -54, 58, 6],
-        [46, -54, 58, 6],
-        [122, -54, 58, 6],
+      const at = (lx: number, ly: number): [number, number] => [
+        vTrain + lx * ca - ly * sa,
+        ty + lx * sa + ly * ca,
       ];
-      for (const [lx, ly, hr, cr] of trainLights) {
-        const vx = vTrain + lx * ca - ly * sa;
-        const vy = ty + lx * sa + ly * ca;
-        glow(ctx, vx, vy, hr, "255, 205, 125", 0.42 * factor);
-        glow(ctx, vx, vy, cr * 3, "255, 240, 190", 0.88 * factor);
-      }
-      // broad warm spill from the lit windows on the ground
+
+      // soft warm spill on the track bed under the carriages and loco
       ctx.save();
-      ctx.translate(vTrain, ty + 62);
-      ctx.scale(1, 0.28);
-      glow(ctx, 0, 0, 260, "255, 198, 118", 0.3 * factor);
+      ctx.translate(vTrain, ty + 60);
+      ctx.rotate(ang);
+      ctx.scale(1, 0.26);
+      glow(ctx, -70, 0, 250, "255, 198, 118", 0.2 * factor);
+      glow(ctx, 140, 0, 180, "255, 205, 132", 0.18 * factor);
       ctx.restore();
+
+      // warm carriage windows (sprite window centres relative to pivot 230,158)
+      const windowLights: [number, number][] = [
+        [-202, -53],
+        [-158, -53],
+        [-114, -53],
+        [-64, -53],
+        [-20, -53],
+        [24, -53],
+      ];
+      for (const [lx, ly] of windowLights) {
+        const [wx, wy] = at(lx, ly);
+        ctx.save();
+        ctx.translate(wx, wy);
+        ctx.rotate(ang);
+        ctx.scale(0.72, 1);
+        glow(ctx, 0, 0, 27, "255, 203, 122", 0.28 * factor);
+        glow(ctx, 0, 0, 12, "255, 239, 190", 0.42 * factor);
+        ctx.restore();
+      }
+
+      // headlamp at the front of the locomotive (sprite 444,109) with a soft beam and pool ahead
+      const [hx, hy] = at(444 - 230, 109 - 158);
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(ang);
+      const beam = ctx.createLinearGradient(18, 0, 130, 0);
+      beam.addColorStop(0, `rgba(255, 238, 184, ${(0.3 * factor).toFixed(3)})`);
+      beam.addColorStop(0.5, `rgba(255, 226, 158, ${(0.12 * factor).toFixed(3)})`);
+      beam.addColorStop(1, "rgba(255, 226, 158, 0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(10, -4);
+      ctx.lineTo(126, -24);
+      ctx.quadraticCurveTo(140, 0, 126, 24);
+      ctx.lineTo(10, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      glow(ctx, hx, hy, 24, "255, 208, 126", 0.45 * factor);
+      glow(ctx, hx, hy, 8, "255, 246, 208", 0.85 * factor);
+      const [px, py] = at(300, 24);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ang);
+      ctx.scale(1, 0.26);
+      glow(ctx, 0, 0, 140, "255, 216, 142", 0.24 * factor);
+      ctx.restore();
+
+      // red tail lamp on the last coach (sprite x0 - 1, 100)
+      const [tx, tyTail] = at(7 - 230, 100 - 158);
+      glow(ctx, tx, tyTail, 20, "255, 110, 78", 0.42 * factor);
+      glow(ctx, tx, tyTail, 5, "255, 196, 164", 0.8 * factor);
 
       ctx.restore();
     };
