@@ -924,7 +924,7 @@ function paintFieldSky(ctx: Ctx) {
   flock(1228, 236, 5, 2.7, 20260812);
 }
 
-function paintFieldFar(ctx: Ctx) {
+export function paintFieldFar(ctx: Ctx) {
   const w = stripW("fields", 0.16);
   const h = 300;
   const rng = mulberry(3111);
@@ -1220,7 +1220,7 @@ function paintFieldFar(ctx: Ctx) {
 }
 
 /** Mid-far patchwork valley: terraced crops, a winding stream, hamlet, windmill and orchards. */
-function paintFieldHamlet(ctx: Ctx) {
+export function paintFieldHamlet(ctx: Ctx) {
   const w = stripW("fields", 0.21);
   const h = 310;
   const rng = mulberry(3166);
@@ -1491,7 +1491,7 @@ function paintFieldHamlet(ctx: Ctx) {
   }
 }
 
-function paintFieldMid(ctx: Ctx) {
+export function paintFieldMid(ctx: Ctx) {
   const w = stripW("fields", 0.26);
   const h = 320;
   const rng = mulberry(3222);
@@ -1779,7 +1779,7 @@ function paintFieldMid(ctx: Ctx) {
   ctx.fillRect(0, 240, w, h - 240);
 }
 
-function paintFieldNear(ctx: Ctx) {
+export function paintFieldNear(ctx: Ctx) {
   const w = stripW("fields", 0.36);
   const h = 340;
   const rng = mulberry(3333);
@@ -2068,7 +2068,7 @@ function tinySailboat(ctx: Ctx, bx: number, by: number, s: number, sail = "#fbf8
   ctx.fill();
 }
 
-function paintSeaIslands(ctx: Ctx) {
+export function paintSeaIslands(ctx: Ctx) {
   const w = stripW("sea", 0.14);
   const baseY = 164;
   // farthest hazy headlands behind the main islands
@@ -2560,7 +2560,7 @@ function paintSeaIslands(ctx: Ctx) {
   ctx.fillRect(0, baseY - 34, w, 48);
 }
 
-function paintSeaWater(ctx: Ctx) {
+export function paintSeaWater(ctx: Ctx) {
   const w = stripW("sea", 0.2);
   const h = 176;
   const rng = mulberry(4222);
@@ -2692,7 +2692,7 @@ function paintSeaWater(ctx: Ctx) {
   ctx.restore();
 }
 
-function paintSeaCliffs(ctx: Ctx) {
+export function paintSeaCliffs(ctx: Ctx) {
   const waterY = 288;
   const stripWidth = stripW("sea", 0.32);
   type Headland = { x0: number; x1: number; top: number; seed: number };
@@ -3014,7 +3014,7 @@ function paintSeaCliffs(ctx: Ctx) {
   ctx.fillRect(0, waterY - 40, stripWidth, 60);
 }
 
-function paintSeaRidge(ctx: Ctx) {
+export function paintSeaRidge(ctx: Ctx) {
   const w = stripW("sea", 0.42);
   const h = 380;
   const rng = mulberry(4444);

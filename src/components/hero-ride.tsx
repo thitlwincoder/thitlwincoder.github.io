@@ -21,18 +21,8 @@ import {
   makeAirlinerSprite,
   type ContrailPoint,
 } from "@/components/art/paint/airliner";
-import {
-  CLOUD_H,
-  CLOUD_W,
-  REGION_SPECS,
-  SHARED_BACKDROP,
-  VIEW_H,
-  VIEW_W,
-  regionWeights,
-  type RegionId,
-  type RegionSpec,
-  type StripSpec,
-} from "@/components/art/paint/regions";
+import { CLOUD_H, CLOUD_W, SHARED_BACKDROP, VIEW_H, VIEW_W } from "@/components/art/paint/regions";
+import { PANORAMA_STRIPS } from "@/components/art/paint/panorama";
 import {
   FG_CHUNKS,
   FG_W,
@@ -150,7 +140,6 @@ export function HeroRide() {
     let burst = 0;
     let camX = 0;
     let trainX = CENTER_X;
-    let blendCenter = HERO_W / 2;
     let hour = getLocalHour() ?? 12;
     let drift = 0;
     let lastDriftAt = 0;
@@ -260,18 +249,7 @@ export function HeroRide() {
       if (g) g.setTransform(S, 0, 0, S, 0, 0);
       return { c, g };
     };
-    type RegionRuntime = {
-      spec: RegionSpec;
-      strips: (StripSpec & { layer: Layer })[];
-      ready: boolean;
-      presence: number;
-    };
-    const regions: RegionRuntime[] = REGION_SPECS.map((spec) => ({
-      spec,
-      strips: spec.strips.map((s) => ({ ...s, layer: mkLayer(s.w, s.h) })),
-      ready: false,
-      presence: 0,
-    }));
+    const strips = PANORAMA_STRIPS.map((spec) => ({ ...spec, layer: mkLayer(spec.w, spec.h) }));
     const sharedSky = mkLayer(VIEW_W, VIEW_H);
     const sharedClouds = SHARED_BACKDROP.clouds.map((c) => ({ ...c, layer: mkLayer(CLOUD_W, CLOUD_H) }));
     const landL = mkLayer(WORLD_W, WORLD_H);
@@ -363,32 +341,7 @@ export function HeroRide() {
       const cssScale = scale / dprScale;
       overlay.style.transform = `translate(${(ox / dprScale).toFixed(2)}px, ${(oy / dprScale).toFixed(2)}px) scale(${cssScale.toFixed(4)}) translate(${(-camX).toFixed(2)}px, 0)`;
 
-      if (reduced) blendCenter = camX + HERO_W / 2;
-      const wStrip = regionWeights(blendCenter, -60);
-      // Missing weight from a region that is still painting fades into the previous present region.
-      const apportion = (w: Record<RegionId, number>) => {
-        const eff = regions.map((r) => w[r.spec.id] * r.presence);
-        for (let i = regions.length - 1; i >= 1; i--) {
-          const miss = w[regions[i].spec.id] * (1 - regions[i].presence);
-          if (miss <= 0.0001) continue;
-          let j = i - 1;
-          while (j > 0 && regions[j].presence <= 0.001) j--;
-          eff[j] += miss;
-        }
-        return eff;
-      };
-      const effStrip = apportion(wStrip);
-      const drawOrdered = (eff: number[], draw: (i: number, alpha: number) => void) => {
-        let cum = 0;
-        for (let i = 0; i < regions.length; i++) {
-          const e = eff[i];
-          if (e <= 0.001) continue;
-          cum += e;
-          draw(i, Math.min(1, e / cum));
-        }
-      };
-
-      // One shared sky and cloud set for the whole ride; only the land strips crossfade.
+      // One shared sky/clouds and one continuous parallax panorama from fields to coast.
       ctx.globalAlpha = 1;
       ctx.drawImage(sharedSky.c, 0, 0, VIEW_W, VIEW_H);
       drawCelestial(ctx, hour);
@@ -406,13 +359,7 @@ export function HeroRide() {
         const blink = Math.sin(plane.life * 5.6 + plane.seed) > 0.35;
         drawAirliner(ctx, airlinerSprite, plane.x, py, plane.dir, plane.scale, rot, night, blink);
       }
-      drawOrdered(effStrip, (i, alpha) => {
-        const r = regions[i];
-        const local = Math.max(0, center - r.spec.ps);
-        ctx.globalAlpha = alpha;
-        for (const s of r.strips) drawStrip(s.layer, s.w, s.h, s.y, local * s.f + drift * (s.drift ?? 0));
-        ctx.globalAlpha = 1;
-      });
+      for (const s of strips) drawStrip(s.layer, s.w, s.h, s.y, camX * s.f + drift * (s.drift ?? 0));
       drawRegion(landL, camX);
 
       // train + contact shadow + steam (drawn on the land plane)
@@ -432,16 +379,6 @@ export function HeroRide() {
     };
 
     /* ---------- idle paint jobs ---------- */
-    const regionJobs = (r: RegionRuntime): (() => void)[] => [
-      ...r.strips.map((s) => () => {
-        if (s.layer.g) s.paint(s.layer.g);
-      }),
-      () => {
-        r.ready = true;
-        r.presence = 0;
-        dirty = true;
-      },
-    ];
     const coreJobs: (() => void)[] = [
       () => {
         if (gradeL.g) paintHeroGrade(gradeL.g, { sun: false });
@@ -450,7 +387,9 @@ export function HeroRide() {
       ...sharedClouds.map((c) => () => {
         if (c.layer.g) c.paint(c.layer.g);
       }),
-      ...regionJobs(regions[0]),
+      ...strips.map((s) => () => {
+        if (s.layer.g) s.paint(s.layer.g);
+      }),
       () => {
         if (landL.g) paintRideLandBase(landL.g, true);
       },
@@ -503,8 +442,7 @@ export function HeroRide() {
         }
       },
     ];
-    const jobs: (() => void)[] = [...coreJobs, ...regions.slice(1).flatMap(regionJobs)];
-    const revealAt = coreJobs.length;
+    const jobs: (() => void)[] = [...coreJobs];
     const idle = window as Window & {
       requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
@@ -522,9 +460,7 @@ export function HeroRide() {
       prevTrainX = arrival >= ARRIVE_DUR ? progress * CAM_MAX + CENTER_X : START_X;
       trainX = prevTrainX;
       camX = progress * CAM_MAX;
-      blendCenter = camX + HERO_W / 2;
       nextPlaneAt = performance.now() + 8000 + Math.random() * 6000;
-      for (const r of regions) if (r.ready) r.presence = 1;
       ready = true;
       setPainted(true);
       dirty = true;
@@ -662,22 +598,6 @@ export function HeroRide() {
       camX = progress * CAM_MAX;
       trainX = arrival < ARRIVE_DUR ? arrivalX() : camX + CENTER_X;
 
-      const centerNow = camX + HERO_W / 2;
-      if (Math.abs(centerNow - blendCenter) > 0.05) {
-        blendCenter += (centerNow - blendCenter) * (1 - Math.exp(-dt * 2.6));
-        if (Math.abs(centerNow - blendCenter) < 0.05) blendCenter = centerNow;
-        changed = true;
-      } else if (blendCenter !== centerNow) {
-        blendCenter = centerNow;
-        changed = true;
-      }
-      for (const r of regions) {
-        if (r.ready && r.presence < 1) {
-          r.presence = Math.min(1, r.presence + dt / 1.2);
-          changed = true;
-        }
-      }
-
       const dx = trainX - prevTrainX;
       if (Math.abs(dx) > 0.05 && Math.abs(dx) < 120) roll += dx;
       if (dx >= 120) {
@@ -727,7 +647,10 @@ export function HeroRide() {
           return;
         }
         jobs[taskIndex++]();
-        if (!ready && taskIndex >= revealAt) finishSetup();
+        if (taskIndex >= jobs.length) {
+          if (!ready) finishSetup();
+          return;
+        }
         if (taskIndex < jobs.length) {
           if (idle.requestIdleCallback) idleId = idle.requestIdleCallback(run, { timeout: 400 });
           else timeoutId = window.setTimeout(run, 40);
