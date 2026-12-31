@@ -502,6 +502,119 @@ function paintPostBox(ctx: Ctx, x: number, y: number) {
 /*  Land base + chunked details                                        */
 /* ------------------------------------------------------------------ */
 
+
+/** Soft drifted cloud shadows pooled over the fields. */
+function paintCloudShadows(ctx: Ctx, rng: Rng) {
+  for (let i = 0; i < 18; i++) {
+    const cx = range(rng, 1100, WORLD_W - 600);
+    const cy = range(rng, 648, 830);
+    const rx = range(rng, 170, 420);
+    const ry = range(rng, 26, 58);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(range(rng, -0.12, 0.12));
+    ctx.scale(1, ry / rx);
+    const gr = ctx.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx);
+    gr.addColorStop(0, "rgba(34, 76, 58, 0.2)");
+    gr.addColorStop(0.6, "rgba(34, 76, 58, 0.12)");
+    gr.addColorStop(1, "rgba(34, 76, 58, 0)");
+    ctx.fillStyle = gr;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/** Flooded rice paddies: sky-reflecting water with rows of young rice. */
+function paintPaddies(ctx: Ctx, rng: Rng) {
+  const plots: [number, number, number, number][] = [
+    [1390, 1750, 678, 742],
+    [1780, 2070, 684, 750],
+    [2290, 2660, 696, 760],
+    [5960, 6300, 676, 726],
+  ];
+  for (const [x0, x1, yTop, yBottom] of plots) {
+    ctx.save();
+    const h = yBottom - yTop;
+    const skew = range(rng, -26, 26);
+    ctx.beginPath();
+    ctx.moveTo(x0 + skew, yTop);
+    ctx.lineTo(x1 + skew, yTop);
+    ctx.lineTo(x1, yBottom);
+    ctx.lineTo(x0, yBottom);
+    ctx.closePath();
+    const wg = ctx.createLinearGradient(0, yTop, 0, yBottom);
+    wg.addColorStop(0, "#c7e4df");
+    wg.addColorStop(0.45, "#9ccdd0");
+    wg.addColorStop(1, "#6da8ae");
+    ctx.fillStyle = wg;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(104, 112, 78, 0.85)";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.clip();
+    // sky reflections + ripples
+    for (let i = 0; i < 26; i++) {
+      const rx = range(rng, x0, x1 + skew);
+      const ry = range(rng, yTop + 3, yBottom - 2);
+      curve(ctx, [[rx, ry], [rx + range(rng, 14, 46), ry + range(rng, -1, 1)]], pick(rng, ["rgba(240,248,238,0.5)", "rgba(190,224,226,0.55)", "rgba(88,142,152,0.45)"]), range(rng, 1, 2.2), 0.7);
+    }
+    // rice rows
+    for (let y = yTop + 7; y < yBottom - 3; y += 8.5) {
+      const inset = ((y - yTop) / h) * 8;
+      for (let x = x0 + 8 + inset; x < x1 - 4; x += 11) {
+        blade(ctx, x + skew * (1 - (y - yTop) / h) + range(rng, -1.5, 1.5), y, range(rng, 5, 9), range(rng, -1, 2), pick(rng, ["#5c9c5a", "#73b065", "#8bc074", "#498a55"]), range(rng, 1, 1.6), 0.9);
+      }
+    }
+    ctx.restore();
+  }
+}
+
+/** Small irrigation pond with sky reflection, lilies and reeds. */
+function paintPond(ctx: Ctx, cx: number, cy: number, rx: number, ry: number, rng: Rng) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx + 9, ry + 5, 0.05, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(196, 190, 154, 0.95)";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0.05, 0, Math.PI * 2);
+  const wg = ctx.createLinearGradient(0, cy - ry, 0, cy + ry);
+  wg.addColorStop(0, "#c6e4e2");
+  wg.addColorStop(0.5, "#8bc3ca");
+  wg.addColorStop(1, "#5b9aa8");
+  ctx.fillStyle = wg;
+  ctx.fill();
+  ctx.clip();
+  for (let i = 0; i < 34; i++) {
+    const x = range(rng, cx - rx, cx + rx);
+    const y = range(rng, cy - ry, cy + ry);
+    curve(ctx, [[x, y], [x + range(rng, 10, 34), y + range(rng, -1, 1)]], pick(rng, ["rgba(246,250,238,0.55)", "rgba(196,228,228,0.5)", "rgba(74,124,138,0.45)"]), range(rng, 1, 2), 0.7);
+  }
+  // floating lily pads
+  for (let i = 0; i < 12; i++) {
+    const a = range(rng, 0, Math.PI * 2);
+    const d = range(rng, 0.2, 0.8);
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d);
+    ctx.rotate(rng() * 3);
+    ctx.fillStyle = pick(rng, ["#4f8f5d", "#65a368", "#3e7b54"]);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, range(rng, 5, 9), range(rng, 3, 5.4), 0, 0.3, Math.PI * 2 - 0.2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  // reeds around the bank
+  for (let i = 0; i < 40; i++) {
+    const a = range(rng, 0, Math.PI * 2);
+    const x = cx + Math.cos(a) * (rx + range(rng, -4, 8));
+    const y = cy + Math.sin(a) * (ry + range(rng, -2, 4));
+    blade(ctx, x, y, range(rng, 12, 26), range(rng, -8, 8), pick(rng, ["#4f8a63", "#6aa274", "#3d7656", "#86b77c"]), range(rng, 1.2, 2), 0.85);
+  }
+}
+
 export function paintRideLandBase(ctx: Ctx, withTrack = true) {
   ctx.clearRect(0, 0, WORLD_W, WORLD_H);
   const rng = mulberry(8111);
@@ -553,12 +666,33 @@ export function paintRideLandBase(ctx: Ctx, withTrack = true) {
   for (let i = 0; i < 90; i++) {
     dab(ctx, range(rng, 0, WORLD_W), range(rng, 560, 600), range(rng, 50, 110), "#f6edd6", range(rng, 0.04, 0.1), 1, 0, 3.2);
   }
-  // hazy band behind the fields
-  const haze = ctx.createLinearGradient(0, 540, 0, 660);
-  haze.addColorStop(0, "rgba(230, 238, 228, 0)");
-  haze.addColorStop(1, "rgba(222, 234, 214, 0.55)");
+  // third near ridge: soft blue-green rolling hills with tree clumps
+  const ridgeC = ctx.createLinearGradient(0, 560, 0, 690);
+  ridgeC.addColorStop(0, "rgba(126, 168, 144, 0.94)");
+  ridgeC.addColorStop(0.55, "rgba(118, 162, 142, 0.86)");
+  ridgeC.addColorStop(1, "rgba(128, 172, 144, 0.32)");
+  ctx.beginPath();
+  ctx.moveTo(-40, 620);
+  for (let x = -40; x <= WORLD_W + 40; x += 80) {
+    const y = 584 + Math.sin(x * 0.0027 + 1.5) * 17 + Math.sin(x * 0.0011 + 0.3) * 8;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(WORLD_W + 40, 700);
+  ctx.lineTo(-40, 700);
+  ctx.closePath();
+  ctx.fillStyle = ridgeC;
+  ctx.fill();
+  for (let x = -20; x < WORLD_W + 40; x += 27) {
+    const y = 590 + Math.sin(x * 0.0027 + 1.5) * 17 + Math.sin(x * 0.0011 + 0.3) * 8;
+    dab(ctx, x + range(rng, -8, 8), y + range(rng, -3, 12), range(rng, 12, 24), pick(rng, ["#5c8f7e", "#699c85", "#4f8272", "#7aaa8f"]), 0.85, 1, rng() * 6, 1.45);
+  }
+  // hazy band blending ridges into the fields
+  const haze = ctx.createLinearGradient(0, 560, 0, 680);
+  haze.addColorStop(0, "rgba(240, 240, 218, 0)");
+  haze.addColorStop(0.55, "rgba(240, 238, 214, 0.32)");
+  haze.addColorStop(1, "rgba(230, 236, 214, 0.62)");
   ctx.fillStyle = haze;
-  ctx.fillRect(0, 540, WORLD_W, 120);
+  ctx.fillRect(0, 560, WORLD_W, 120);
   ctx.restore();
 
   // rolling field ground
@@ -577,6 +711,12 @@ export function paintRideLandBase(ctx: Ctx, withTrack = true) {
   ctx.fillStyle = gg;
   ctx.fill();
   ctx.restore();
+
+  // cloud-shadow pools drifting across the fields (painted)
+  paintCloudShadows(ctx, rng);
+  // flooded rice paddies + irrigation pond near the home-to-countryside transition
+  paintPaddies(ctx, rng);
+  paintPond(ctx, 2740, 716, 132, 30, rng);
 
   // zone 2: stream + stone bridge
   paintStream(ctx, 3020, 4260, rng);
